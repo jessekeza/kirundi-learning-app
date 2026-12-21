@@ -1,0 +1,1307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kirundi learning app</title>
+<meta name="claude:search" content="An interactive Kirundi language course with a guided lesson path, a morpheme builder for assembling verbs from prefixes and roots, spaced-repetition flashcards and market and greeting dialogues. It tracks XP, a daily streak and review intervals, and breaks words into colour-coded prefixes, roots and suffixes. Similar to Duolingo or LingoDeer, styled in the green, red and white of the Burundian flag.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script>
+tailwind.config = {
+  theme: { extend: {
+    fontFamily: { sans: ['Lexend', 'system-ui', 'sans-serif'] },
+    colors: {
+      bg: 'var(--bg)', card: 'var(--card)', ink: 'var(--ink)', muted: 'var(--muted)', line: 'var(--line)',
+      soft: 'var(--soft)', leaf: 'var(--green)', fill: 'var(--fill)', leafdeep: 'var(--green-deep)', flag: 'var(--red)', redsoft: 'var(--red-soft)', greensoft: 'var(--green-soft)'
+    }
+  } }
+};
+</script>
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0d1711);--card:light-dark(#ffffff,#14231a);--soft:light-dark(#f1f7f2,#1a2d21);
+  --ink:light-dark(#13201a,#eef5ef);--muted:light-dark(#55665b,#a6b8ab);--line:light-dark(#dbe6de,#284034);
+  --green:light-dark(#1a8a40,#3cc46a);--green-deep:light-dark(#0f5e2b,#0f3d22);--fill:light-dark(#1a8a40,#1b7438);--green-soft:light-dark(#e3f4e8,#173826);
+  --red:light-dark(#ce1126,#ff5a68);--red-soft:light-dark(#fde8ea,#3a1a1f);
+  --m-aug:light-dark(#64748b,#a3b1c4);--m-np:light-dark(#7c3aed,#b79bff);--m-ag:light-dark(#c2410c,#ffa066);
+  --m-s:light-dark(#1d4ed8,#7fa8ff);--m-t:light-dark(#0f766e,#4fd6c6);--m-o:light-dark(#be185d,#ff86bd);
+  --m-r:light-dark(#15803d,#56d68a);--m-f:light-dark(#57534e,#c9c2bb);--m-pa:light-dark(#334155,#cbd5e1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Lexend,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+.m-aug{color:var(--m-aug)}.m-np{color:var(--m-np)}.m-ag{color:var(--m-ag)}.m-s{color:var(--m-s)}.m-t{color:var(--m-t)}
+.m-o{color:var(--m-o)}.m-r{color:var(--m-r)}.m-f{color:var(--m-f)}.m-pa{color:var(--m-pa)}
+.bg-aug{background:var(--m-aug)}.bg-np{background:var(--m-np)}.bg-ag{background:var(--m-ag)}.bg-s{background:var(--m-s)}.bg-t{background:var(--m-t)}
+.bg-o{background:var(--m-o)}.bg-r{background:var(--m-r)}.bg-f{background:var(--m-f)}.bg-pa{background:var(--m-pa)}
+.bd-s{border-color:var(--m-s)}.bd-t{border-color:var(--m-t)}.bd-o{border-color:var(--m-o)}.bd-r{border-color:var(--m-r)}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:no-preference){.pop{animation:pop .25s ease-out}@keyframes pop{from{transform:scale(.96);opacity:.4}to{transform:none;opacity:1}}}
+</style>
+</head>
+<body>
+<div id="root"><p style="padding:40px 20px;text-align:center;font-size:18px">Kirundi: loading the lessons…</p></div>
+
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script>window.react = window.React;</script>
+<script src="https://cdn.jsdelivr.net/npm/lucide-react@0.460.0/dist/umd/lucide-react.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js"></script>
+
+<script type="text/babel" data-presets="react">
+{
+const { useState, useEffect, useMemo, useRef, useCallback } = React;
+const { Flame, Zap, BookOpen, Puzzle, Layers, MessageCircle, Volume2, Check, X, ChevronRight, Lock, Star,
+  Download, Upload, Copy, RotateCcw, Sparkles, Trophy, Info, ArrowLeft, Save, Repeat } = LucideReact;
+
+/* =====================================================================
+   CURRICULUM DATA
+   Everything the app teaches lives in these objects. To add a module,
+   add vocab with V(...), add morph entries to MORPH, then add a unit to
+   UNITS (and optionally a dialogue to DIALOGUES). The UI reads only this.
+
+   Morpheme strings: "piece=kind=gloss|piece=kind=gloss"
+   kinds: aug (augment/initial vowel), np (noun-class prefix), ag (agreement/
+   concord), s (subject), t (tense/aspect), o (object), r (root/stem),
+   f (final vowel), pa (particle or whole word)
+   ===================================================================== */
+
+const KINDS = {
+  aug: 'Augment (initial vowel)', np: 'Noun-class prefix', ag: 'Agreement (concord)', s: 'Subject prefix',
+  t: 'Tense / aspect marker', o: 'Object marker', r: 'Root / stem', f: 'Final vowel', pa: 'Word / particle'
+};
+
+const NOUN_CLASSES = {
+  '1/2':  { label: 'Class 1/2',  prefix: 'umu- / aba-',  use: 'people' },
+  '3/4':  { label: 'Class 3/4',  prefix: 'umu- / imi-',  use: 'plants, trees, long things' },
+  '5/6':  { label: 'Class 5/6',  prefix: 'i(ri)- / ama-', use: 'fruit, names, paired and mass things' },
+  '6':    { label: 'Class 6',    prefix: 'ama-',         use: 'plural-only and liquids' },
+  '7/8':  { label: 'Class 7/8',  prefix: 'iki- / ibi-',  use: 'things, tools, languages' },
+  '9/10': { label: 'Class 9/10', prefix: 'in- / in-',    use: 'animals, many everyday nouns' },
+  'conc': { label: 'Concord',    prefix: 'agrees with its noun', use: '' },
+  'verb': { label: 'Verb',       prefix: 'ku- / gu-',    use: '' },
+  'phr':  { label: 'Phrase',     prefix: '',             use: '' }
+};
+
+const V = (id, rn, en, syl, extra = {}) => ({ id, rn, en, syl, audio: null, tone: null, ...extra });
+
+const VOCAB = [
+  // Unit 1, lesson 1: time-of-day greetings
+  V('amahoro', 'Amahoro', 'Peace; hello (any time)', 'a·ma·ho·ro', { cls: '6', p: 'a=aug=augment|ma=np=class 6|horo=r=peace', ex: ['Amahoro, mugenzi wanje!', 'Hello, my friend!'], note: 'Safe at any hour. The same word closes a conversation: Ugire amahoro, "have peace".' }),
+  V('bwakeye', 'Bwakeye', 'Good morning (lit. "it has dawned")', 'bwa·ke·ye', { cls: 'phr', p: 'Bw=s=it (cl. 14, the day)|a=t=past|keye=r=has dawned', ex: ['Bwakeye, mawe!', 'Good morning, mother!'], note: 'Used from waking until roughly midday. Answer with Bwakeye.' }),
+  V('mwiriwe', 'Mwiriwe', 'Good afternoon / evening (to several people, or politely to one)', 'mwi·ri·we', { cls: 'phr', p: 'Mw=s=you (plural, respect)|iriwe=r=spent the day', ex: ['Mwiriwe, data!', 'Good evening, father!'], note: 'Lit. "you have spent the day". The plural form is the respectful one for elders and strangers.' }),
+  V('wiriwe', 'Wiriwe', 'Good afternoon / evening (to one friend or a child)', 'wi·ri·we', { cls: 'phr', p: 'W=s=you (one person)|iriwe=r=spent the day', ex: ['Wiriwe, Keza!', 'Good afternoon, Keza!'], note: 'Familiar. To an elder say Mwiriwe even if they are alone.' }),
+  V('amakuru', 'Amakuru?', 'How are you? (lit. "news?")', 'a·ma·ku·ru', { cls: '6', p: 'a=aug=augment|ma=np=class 6|kuru=r=news', ex: ['Amakuru yawe?', 'How are you? (your news?)'], note: 'Amakuru is class 6 and plural, so words that agree with it take ma-/ya- forms.' }),
+  V('nimeza', 'Ni meza', 'Fine, good (lit. "they are good")', 'ni · me·za', { cls: 'conc', p: 'Ni=pa=it is|m=ag=class 6 agreement|eza=r=good (-iza)', ex: ['Amakuru? Ni meza.', 'How are you? Fine.'], note: 'ma- + -iza fuses to meza because amakuru is class 6.' }),
+  V('urakomeye', 'Urakomeye?', 'Are you well? (lit. "are you strong?")', 'u·ra·ko·me·ye', { cls: 'phr', p: 'U=s=you|ra=t=focus|komeye=r=are strong', ex: ['Urakomeye? Ndakomeye.', 'Are you well? I am well.'], note: 'Answer with the I-form: Ndakomeye. Plural and polite: Murakomeye?' }),
+  // Unit 1, lesson 2: courtesy
+  V('urakoze', 'Urakoze', 'Thank you (to one person)', 'u·ra·ko·ze', { cls: 'phr', p: 'U=s=you|ra=t=focus|koz=r=did (-kora)|e=f=perfective', ex: ['Urakoze cane!', 'Thank you very much!'], note: 'Lit. "you have done (well)".' }),
+  V('murakoze', 'Murakoze', 'Thank you (to several people, or politely)', 'mu·ra·ko·ze', { cls: 'phr', p: 'Mu=s=you (plural, respect)|ra=t=focus|koz=r=did|e=f=perfective', ex: ['Murakoze cane, mawe.', 'Thank you very much, mother.'], note: 'Always use this form with elders.' }),
+  V('cane', 'cane', 'very, a lot', 'ca·ne (cha-ne)', { cls: 'pa', p: 'cane=pa=very', ex: ['Ndakunda cane.', 'I like it a lot.'], note: 'Burundian spelling. Kinyarwanda writes cyane.' }),
+  V('ndagusavye', 'Ndagusavye', 'Please (lit. "I beg you")', 'nda·gu·sa·vye', { cls: 'phr', p: 'N=s=I|da=t=ra after n|gu=o=you (ku before s)|savye=r=have begged', ex: ['Ndagusavye, mpa amazi.', 'Please give me water.'], note: 'To several people or an elder: Ndabasavye.' }),
+  V('mbabarira', 'Mbabarira', 'Sorry, forgive me (to one person)', 'mba·ba·ri·ra', { cls: 'phr', p: 'm=o=me|babarir=r=forgive|a=f=final', ex: ['Mbabarira, sinabibonye.', 'Sorry, I did not see it.'], note: 'Polite or plural: Mumbabarire.' }),
+  V('ego', 'Ego', 'Yes', 'e·go', { cls: 'pa', p: 'Ego=pa=yes', ex: ['Ego, ndakomeye.', 'Yes, I am well.'], note: 'Kinyarwanda says yego.' }),
+  V('oya', 'Oya', 'No', 'o·ya', { cls: 'pa', p: 'Oya=pa=no', ex: ['Oya, urakoze.', 'No, thank you.'] }),
+  V('kaze', 'Kaze', 'Welcome', 'ka·ze', { cls: 'phr', p: 'Kaze=pa=welcome', ex: ['Kaze i Burundi!', 'Welcome to Burundi!'], note: 'The Burundian welcome. Kinyarwanda says murakaza neza.' }),
+  // Unit 1, lesson 3: introductions
+  V('witwande', 'Witwa nde?', 'What is your name? (lit. "you are called who?")', 'wi·twa · nde', { cls: 'phr', p: 'W=s=you|itwa=r=are called|nde=pa=who?', ex: ['Witwa nde? Nitwa Keza.', 'What is your name? I am Keza.'] }),
+  V('nitwa', 'Nitwa …', 'My name is … (lit. "I am called")', 'ni·twa', { cls: 'phr', p: 'N=s=I|itwa=r=am called', ex: ['Nitwa Jesse.', 'My name is Jesse.'] }),
+  V('ubahe', 'Uba he?', 'Where do you live?', 'u·ba · he', { cls: 'phr', p: 'U=s=you|ba=r=live, be|he=pa=where?', ex: ['Uba he? Mba i Bujumbura.', 'Where do you live? I live in Bujumbura.'] }),
+  V('mbai', 'Mba i …', 'I live in …', 'mba · i', { cls: 'phr', p: 'M=s=I (n before b)|ba=r=live|i=pa=in, at', ex: ['Mba i Gitega.', 'I live in Gitega.'], note: 'n- turns into m- before b: n + ba becomes mba.' }),
+  V('ndanezerewe', 'Ndanezerewe kukubona', 'Pleased to meet you (lit. "I am happy to see you")', 'nda·ne·ze·re·we · ku·ku·bo·na', { cls: 'phr', p: 'N=s=I|da=t=ra after n|nezerewe=r=am pleased', ex: ['Ndanezerewe kukubona. Nanje.', 'Pleased to meet you. Me too.'] }),
+  V('nanje', 'Nanje', 'Me too; and me', 'na·nje', { cls: 'pa', p: 'na=pa=and|nje=pa=me', ex: ['Nanje ndakomeye.', 'I am well too.'] }),
+  V('niahejo', "Ni ah'ejo", 'See you tomorrow', 'ni · a·he·jo', { cls: 'phr', p: 'Ni=pa=it is|ah\'=pa=until|ejo=pa=tomorrow', ex: ["Ni ah'ejo, mugenzi!", 'See you tomorrow, friend!'], note: 'ejo means both tomorrow and yesterday. Context tells you which.' }),
+  V('mugireamahoro', 'Mugire amahoro', 'Goodbye (lit. "have peace", to several or politely)', 'mu·gi·re · a·ma·ho·ro', { cls: 'phr', p: 'Mu=s=you (plural)|gir=r=have|e=f=subjunctive', ex: ['Mugire amahoro, mawe.', 'Goodbye, mother.'], note: 'To one friend: Ugire amahoro.' }),
+  // Unit 2, lesson 1: people
+  V('umuntu', 'umuntu / abantu', 'person / people', 'u·mu·ntu · a·ba·ntu', { cls: '1/2', p: 'u=aug=augment|mu=np=class 1|ntu=r=person', ex: ['Umuntu mwiza.', 'A good person.'] }),
+  V('umwana', 'umwana / abana', 'child / children', 'u·mwa·na · a·ba·na', { cls: '1/2', p: 'u=aug=augment|mw=np=class 1 (before a vowel)|ana=r=child', ex: ['Umwana arakina.', 'The child is playing.'] }),
+  V('umugabo', 'umugabo / abagabo', 'man, husband / men', 'u·mu·ga·bo', { cls: '1/2', p: 'u=aug=augment|mu=np=class 1|gabo=r=man', ex: ['Umugabo arakora.', 'The man is working.'] }),
+  V('umugore', 'umugore / abagore', 'woman, wife / women', 'u·mu·go·re', { cls: '1/2', p: 'u=aug=augment|mu=np=class 1|gore=r=woman', ex: ['Abagore baragenda.', 'The women are leaving.'] }),
+  V('umukobwa', 'umukobwa / abakobwa', 'girl, young woman / girls', 'u·mu·ko·bwa', { cls: '1/2', p: 'u=aug=augment|mu=np=class 1|kobwa=r=girl', ex: ['Umukobwa arasoma.', 'The girl is reading.'] }),
+  V('umuhungu', 'umuhungu / abahungu', 'boy, son / boys', 'u·mu·hu·ngu', { cls: '1/2', p: 'u=aug=augment|mu=np=class 1|hungu=r=boy', ex: ['Abahungu barakina.', 'The boys are playing.'] }),
+  // Unit 2, lesson 2: roles
+  V('umwigisha', 'umwigisha / abigisha', 'teacher / teachers', 'u·mwi·gi·sha', { cls: '1/2', p: 'u=aug=augment|mw=np=class 1 (before a vowel)|igisha=r=teach', ex: ['Umwigisha arigisha.', 'The teacher is teaching.'], note: 'From kwigisha, to teach. aba- + i- shortens to abi-.' }),
+  V('umunyeshure', 'umunyeshure / abanyeshure', 'student / students', 'u·mu·nye·shu·re', { cls: '1/2', p: 'u=aug=augment|mu=np=class 1|nyeshure=r=student', ex: ['Ndi umunyeshure.', 'I am a student.'], note: 'Burundian form. Kinyarwanda says umunyeshuri.' }),
+  V('umuganga', 'umuganga / abaganga', 'doctor / doctors', 'u·mu·ga·nga', { cls: '1/2', p: 'u=aug=augment|mu=np=class 1|ganga=r=heal', ex: ['Umuganga arakora cane.', 'The doctor works a lot.'] }),
+  V('umukozi', 'umukozi / abakozi', 'worker / workers', 'u·mu·ko·zi', { cls: '1/2', p: 'u=aug=augment|mu=np=class 1|kozi=r=worker (-kora)', ex: ['Abakozi barakora.', 'The workers are working.'] }),
+  V('umushitsi', 'umushitsi / abashitsi', 'guest, visitor / guests', 'u·mu·shi·tsi', { cls: '1/2', p: 'u=aug=augment|mu=np=class 1|shitsi=r=guest', ex: ['Kaze, mushitsi!', 'Welcome, guest!'], note: 'Burundian spelling. Kinyarwanda writes umushyitsi. A noun used to call someone drops its augment: mushitsi!' }),
+  V('umugenzi', 'umugenzi / abagenzi', 'friend / friends', 'u·mu·ge·nzi', { cls: '1/2', p: 'u=aug=augment|mu=np=class 1|genzi=r=companion', ex: ['Umugenzi wanje.', 'My friend.'] }),
+  V('umuvyeyi', 'umuvyeyi / abavyeyi', 'parent / parents', 'u·mu·vye·yi', { cls: '1/2', p: 'u=aug=augment|mu=np=class 1|vyeyi=r=parent', ex: ['Abavyeyi banje.', 'My parents.'], note: 'Kirundi vy where Kinyarwanda has by (umubyeyi).' }),
+  // Unit 2, lesson 3: concord words
+  V('mwiza', 'mwiza / beza', 'good, beautiful (cl. 1 / cl. 2)', 'mwi·za · be·za', { cls: 'conc', p: 'mw=ag=class 1 agreement|iza=r=good', ex: ['Umwana mwiza, abana beza.', 'A good child, good children.'], note: 'The stem -iza takes the prefix of its noun: mwiza (1), beza (2), meza (6), vyiza (8).' }),
+  V('muto', 'muto / bato', 'small, young (cl. 1 / cl. 2)', 'mu·to · ba·to', { cls: 'conc', p: 'mu=ag=class 1 agreement|to=r=small', ex: ['Umwana muto.', 'A young child.'] }),
+  V('munini', 'munini / banini', 'big (cl. 1 / cl. 2)', 'mu·ni·ni · ba·ni·ni', { cls: 'conc', p: 'mu=ag=class 1 agreement|nini=r=big', ex: ['Abagabo banini.', 'Big men.'] }),
+  V('wanje', 'wanje / banje', 'my (cl. 1 / cl. 2)', 'wa·nje · ba·nje', { cls: 'conc', p: 'w=ag=class 1 agreement|anje=r=my', ex: ['Umugenzi wanje, abagenzi banje.', 'My friend, my friends.'], note: 'Kinyarwanda writes wanjye.' }),
+  V('uyu', 'uyu / aba', 'this / these (cl. 1 / cl. 2)', 'u·yu · a·ba', { cls: 'conc', p: 'uyu=ag=this (class 1)', ex: ['Uyu mugabo ni umuganga.', 'This man is a doctor.'], note: 'After a demonstrative, the noun drops its augment: uyu mugabo, aba bana.' }),
+  // Unit 3, lesson 1: kuba
+  V('kuba', 'kuba', 'to be; to live (somewhere)', 'ku·ba', { cls: 'verb', p: 'ku=np=infinitive|ba=r=be', ex: ['Ndi umunyeshure.', 'I am a student.'], note: 'Irregular in the present: ndi, uri, ari, turi, muri, bari.' }),
+  V('ndi', 'ndi', 'I am', 'ndi', { cls: 'verb', p: 'n=s=I|di=r=be (-ri after n)', ex: ['Ndi i Bujumbura.', 'I am in Bujumbura.'] }),
+  V('bari', 'bari', 'they are', 'ba·ri', { cls: 'verb', p: 'ba=s=they (cl. 2)|ri=r=be', ex: ['Abana bari i Ngozi.', 'The children are in Ngozi.'] }),
+  // Unit 3, lesson 2: -ra- verbs
+  V('kugenda', 'kugenda', 'to go, to leave', 'ku·ge·nda', { cls: 'verb', p: 'ku=np=infinitive|gend=r=go|a=f=final', ex: ['Ndagenda.', 'I am going.'] }),
+  V('gukunda', 'gukunda', 'to love, to like', 'gu·ku·nda', { cls: 'verb', p: 'gu=np=infinitive (ku before k)|kund=r=love|a=f=final', ex: ['Ndakunda Ikirundi.', 'I love Kirundi.'], note: "Dahl's law: ku- becomes gu- when the next consonant is voiceless (k, t, s, f, sh, c, h, p)." }),
+  V('gukina', 'gukina', 'to play', 'gu·ki·na', { cls: 'verb', p: 'gu=np=infinitive|kin=r=play|a=f=final', ex: ['Abana barakina.', 'The children are playing.'] }),
+  V('gukora', 'gukora', 'to work, to do', 'gu·ko·ra', { cls: 'verb', p: 'gu=np=infinitive|kor=r=work|a=f=final', ex: ['Turakora.', 'We are working.'] }),
+  V('kuvuga', 'kuvuga', 'to speak, to say', 'ku·vu·ga', { cls: 'verb', p: 'ku=np=infinitive|vug=r=speak|a=f=final', ex: ['Muravuga Ikirundi?', 'Do you (all) speak Kirundi?'] }),
+  V('gusoma', 'gusoma', 'to read', 'gu·so·ma', { cls: 'verb', p: 'gu=np=infinitive|som=r=read|a=f=final', ex: ['Umukobwa arasoma.', 'The girl is reading.'] }),
+  V('kurya', 'kurya', 'to eat', 'ku·rya', { cls: 'verb', p: 'ku=np=infinitive|ry=r=eat|a=f=final', ex: ['Ndarya.', 'I am eating.'] }),
+  V('kunywa', 'kunywa', 'to drink', 'ku·nywa', { cls: 'verb', p: 'ku=np=infinitive|nyw=r=drink|a=f=final', ex: ['Aranywa amazi.', 'He / she is drinking water.'] }),
+  // Unit 3, lesson 3: objects and -zo-
+  V('ndagukunda', 'Ndagukunda', 'I love you', 'nda·gu·ku·nda', { cls: 'verb', p: 'N=s=I|da=t=present (ra after n)|gu=o=you (ku before k)|kund=r=love|a=f=final', ex: ['Mawe, ndagukunda.', 'Mum, I love you.'] }),
+  V('arankunda', 'Arankunda', 'He / she loves me', 'a·ra·nku·nda', { cls: 'verb', p: 'A=s=he, she|ra=t=present|n=o=me|kund=r=love|a=f=final', ex: ['Data arankunda.', 'My father loves me.'] }),
+  V('gufasha', 'gufasha', 'to help', 'gu·fa·sha', { cls: 'verb', p: 'gu=np=infinitive|fash=r=help|a=f=final', ex: ['Ndagufasha.', 'I am helping you.'] }),
+  V('kubona', 'kubona', 'to see', 'ku·bo·na', { cls: 'verb', p: 'ku=np=infinitive|bon=r=see|a=f=final', ex: ['Ndakubona.', 'I see you.'], note: 'b is voiced, so the object ku- stays ku-: ndakubona.' }),
+  V('nzogenda', 'Nzogenda', 'I will go', 'nzo·ge·nda', { cls: 'verb', p: 'N=s=I|zo=t=future|gend=r=go|a=f=final', ex: ['Nzogenda ejo.', 'I will go tomorrow.'], note: 'Kirundi future uses -zo-. Kinyarwanda uses -za-.' }),
+  V('ejo', 'ejo', 'tomorrow; yesterday', 'e·jo', { cls: 'pa', p: 'ejo=pa=tomorrow / yesterday', ex: ['Nzoza ejo.', 'I will come tomorrow.'] }),
+  // Dialogue vocab (unlocked by finishing a dialogue)
+  V('umuneke', 'umuneke / imineke', 'banana / bananas', 'u·mu·ne·ke · i·mi·ne·ke', { cls: '3/4', p: 'u=aug=augment|mu=np=class 3|neke=r=banana', ex: ['Mpa imineke itanu.', 'Give me five bananas.'], note: 'Class 3/4, not 1/2: numbers and adjectives take i- in the plural (imineke itanu).' }),
+  V('icunga', 'icunga / amacunga', 'orange / oranges', 'i·cu·nga · a·ma·cu·nga', { cls: '5/6', p: 'i=np=class 5|cunga=r=orange', ex: ['Amacunga ni meza.', 'The oranges are good.'] }),
+  V('amafaranga', 'amafaranga', 'money; francs', 'a·ma·fa·ra·nga', { cls: '6', p: 'a=aug=augment|ma=np=class 6|faranga=r=franc', ex: ['Amafaranga ni menshi!', "That's a lot of money!"] }),
+  V('amazi', 'amazi', 'water', 'a·ma·zi', { cls: '6', p: 'a=aug=augment|ma=np=class 6|zi=r=water', ex: ['Ndagusavye, mpa amazi.', 'Please give me water.'] }),
+  V('angahe', 'Ni angahe?', 'How much is it?', 'ni · a·nga·he', { cls: 'phr', p: 'Ni=pa=it is|a=ag=class 6 (amafaranga)|ngahe=r=how many', ex: ['Imineke ni angahe?', 'How much are the bananas?'] }),
+  V('mpa', 'Mpa …', 'Give me …', 'mpa', { cls: 'phr', p: 'm=o=me (n before h)|ha=r=give', ex: ['Mpa amacunga abiri.', 'Give me two oranges.'] }),
+  V('igitabo', 'igitabo / ibitabo', 'book / books', 'i·gi·ta·bo · i·bi·ta·bo', { cls: '7/8', p: 'i=aug=augment|gi=np=class 7 (iki before t)|tabo=r=book', ex: ['Igitabo canje.', 'My book.'], note: "Dahl's law again: iki- becomes igi- before the voiceless t." }),
+  V('ikirundi', 'Ikirundi', 'the Kirundi language', 'i·ki·ru·ndi', { cls: '7/8', p: 'I=aug=augment|ki=np=class 7 (languages)|rundi=r=Rundi', ex: ['Ndiga Ikirundi.', 'I am learning Kirundi.'], note: 'Languages are class 7: Ikirundi, Igifaransa (French), Icongereza (English).' })
+];
+const VOCAB_BY_ID = Object.fromEntries(VOCAB.map(v => [v.id, v]));
+
+// Extra word breakdowns used by the Breakdown Mode inside example sentences.
+const MORPH = {
+  'arakina': 'A=s=he, she|ra=t=present|kin=r=play|a=f=final',
+  'barakina': 'Ba=s=they (cl. 2)|ra=t=present|kin=r=play|a=f=final',
+  'arakora': 'A=s=he, she|ra=t=present|kor=r=work|a=f=final',
+  'barakora': 'Ba=s=they (cl. 2)|ra=t=present|kor=r=work|a=f=final',
+  'turakora': 'Tu=s=we|ra=t=present|kor=r=work|a=f=final',
+  'arasoma': 'A=s=he, she|ra=t=present|som=r=read|a=f=final',
+  'baragenda': 'Ba=s=they (cl. 2)|ra=t=present|gend=r=go|a=f=final',
+  'ndagenda': 'N=s=I|da=t=present (ra after n)|gend=r=go|a=f=final',
+  'ndakunda': 'N=s=I|da=t=present (ra after n)|kund=r=love|a=f=final',
+  'ndarya': 'N=s=I|da=t=present (ra after n)|ry=r=eat|a=f=final',
+  'aranywa': 'A=s=he, she|ra=t=present|nyw=r=drink|a=f=final',
+  'muravuga': 'Mu=s=you (plural)|ra=t=present|vug=r=speak|a=f=final',
+  'arigisha': 'A=s=he, she|ri=t=present (ra + i)|gish=r=teach|a=f=final',
+  'ndagufasha': 'N=s=I|da=t=present|gu=o=you (ku before f)|fash=r=help|a=f=final',
+  'ndakubona': 'N=s=I|da=t=present|ku=o=you|bon=r=see|a=f=final',
+  'nzoza': 'N=s=I|zo=t=future|z=r=come|a=f=final',
+  'ndiga': 'N=s=I|di=t=present (ra + i)|ig=r=learn|a=f=final',
+  'ndakomeye': 'N=s=I|da=t=ra after n|komeye=r=am strong',
+  'beza': 'b=ag=class 2 agreement|eza=r=good (-iza)',
+  'meza': 'm=ag=class 6 agreement|eza=r=good (-iza)',
+  'menshi': 'me=ag=class 6 agreement|nshi=r=many',
+  'banje': 'b=ag=class 2 agreement|anje=r=my',
+  'canje': 'c=ag=class 7 agreement|anje=r=my',
+  'yawe': 'y=ag=class 6 agreement|awe=r=your',
+  'itanu': 'i=ag=class 4 agreement|tanu=r=five',
+  'abiri': 'a=ag=class 6 agreement|biri=r=two',
+  'abana': 'a=aug=augment|ba=np=class 2|ana=r=child',
+  'abagore': 'a=aug=augment|ba=np=class 2|gore=r=woman',
+  'abakozi': 'a=aug=augment|ba=np=class 2|kozi=r=worker',
+  'abahungu': 'a=aug=augment|ba=np=class 2|hungu=r=boy',
+  'abavyeyi': 'a=aug=augment|ba=np=class 2|vyeyi=r=parent',
+  'abagenzi': 'a=aug=augment|ba=np=class 2|genzi=r=companion',
+  'abagabo': 'a=aug=augment|ba=np=class 2|gabo=r=man',
+  'abigisha': 'a=aug=augment|b=np=class 2|igisha=r=teach',
+  'mugabo': 'mu=np=class 1 (no augment after uyu)|gabo=r=man',
+  'imineke': 'i=aug=augment|mi=np=class 4|neke=r=banana',
+  'amacunga': 'a=aug=augment|ma=np=class 6|cunga=r=orange',
+  'turi': 'tu=s=we|ri=r=be',
+  'uri': 'u=s=you|ri=r=be',
+  'ari': 'a=s=he, she|ri=r=be',
+  'muri': 'mu=s=you (plural)|ri=r=be',
+  'ugire': 'U=s=you|gir=r=have|e=f=subjunctive',
+  'ndabasavye': 'N=s=I|da=t=ra after n|ba=o=you all|savye=r=have begged',
+  'mumbabarire': 'Mu=s=you (plural)|m=o=me|babarir=r=forgive|e=f=subjunctive'
+};
+
+/* Exercise types
+   choose: { type, prompt, rn?, options, answer (index), explain }
+   fill:   { type, prompt, sentence (with ___), en, options, answer, feedback: {option: why it's wrong} , explain }
+   build:  { type, prompt, tiles, answer (array of tiles in order), explain }
+*/
+const UNITS = [
+  {
+    id: 'u1', title: 'Greetings, introductions and courtesy', short: 'Greetings',
+    lessons: [
+      {
+        id: 'u1l1', title: 'Hello at every hour', teach: ['amahoro', 'bwakeye', 'mwiriwe', 'wiriwe', 'amakuru', 'nimeza', 'urakomeye'],
+        grammar: {
+          title: 'Greetings follow the clock and the person',
+          body: [
+            'Bwakeye ("it has dawned") is for the morning. From around midday, switch to Mwiriwe or Wiriwe ("you have spent the day"). Amahoro works at any hour.',
+            'The mw- form is plural, and it is also how you show respect to one person: an elder, a stranger, someone senior. With a friend or a child, the w- form is fine.',
+            'Greetings in Burundi are not rushed. After the greeting comes Amakuru? (news?) and often Urakomeye? (are you strong?) before any business.'
+          ],
+          examples: [['Bwakeye, mawe! Amakuru?', 'Good morning, mother! How are you?'], ['Ni meza. Urakomeye?', 'Fine. Are you well?'], ['Ndakomeye.', 'I am well.']]
+        },
+        exercises: [
+          { type: 'choose', prompt: "It's 8 a.m. and you meet your neighbour. What do you say?", options: ['Bwakeye', 'Mwiriwe', "Ni ah'ejo"], answer: 0, explain: 'Bwakeye ("it has dawned") is the morning greeting.' },
+          { type: 'choose', prompt: 'What does Amakuru? literally ask?', rn: 'Amakuru?', options: ['"Your name?"', '"News?"', '"Where to?"'], answer: 1, explain: 'Amakuru means news. Asking for someone\'s news is how you ask how they are.' },
+          { type: 'fill', prompt: 'Answer the question.', sentence: 'Amakuru? — Ni ___.', en: 'How are you? — Fine.', options: ['meza', 'mwiza', 'beza'], answer: 0, feedback: { mwiza: 'mwiza agrees with class 1 nouns (people). Amakuru is class 6, so -iza takes ma- and becomes meza.', beza: 'beza agrees with class 2 (abantu). Amakuru is class 6: meza.' }, explain: 'Amakuru is class 6 (ama-), so the adjective -iza becomes meza.' },
+          { type: 'choose', prompt: 'It is evening and you greet your grandmother alone. Which is more respectful?', options: ['Wiriwe', 'Mwiriwe'], answer: 1, explain: 'Use the plural mw- form with elders, even when you are speaking to one person.' },
+          { type: 'build', prompt: 'Build "Are you well?" for one friend.', tiles: ['U', 'Mu', 'ra', 'komeye', 'nda'], answer: ['U', 'ra', 'komeye'], explain: 'U- (you, one person) + -ra- + komeye gives Urakomeye?' }
+        ]
+      },
+      {
+        id: 'u1l2', title: 'Please, thank you, sorry', teach: ['urakoze', 'murakoze', 'cane', 'ndagusavye', 'mbabarira', 'ego', 'oya', 'kaze'],
+        grammar: {
+          title: 'Courtesy words are tiny verbs',
+          body: [
+            'Most courtesy words are whole conjugated verbs. Urakoze is u- (you) + -ra- + -koze (have done): "you have done (well)". Swap u- for mu- and you thank a group, or thank one person politely.',
+            'Ndagusavye ("please") is literally "I beg you". The gu- inside it is the object you. It is written gu-, not ku-, because the next consonant (s) is voiceless. That sound rule is called Dahl\'s law, and you will see it everywhere.',
+            'Burundian spelling differs from Kinyarwanda in small, regular ways: cane, not cyane; ego, not yego; kaze rather than murakaza neza.'
+          ],
+          examples: [['Murakoze cane, mawe.', 'Thank you very much, mother.'], ['Ndagusavye, mpa amazi.', 'Please give me water.'], ['Mbabarira!', 'Sorry!']]
+        },
+        exercises: [
+          { type: 'choose', prompt: 'An older man at church helps you find a seat. You say:', options: ['Urakoze', 'Murakoze', 'Kaze'], answer: 1, explain: 'Murakoze, the plural form, is the respectful thank-you for elders.' },
+          { type: 'fill', prompt: 'Make it "Thank you very much".', sentence: 'Murakoze ___!', en: 'Thank you very much!', options: ['cane', 'cyane', 'neza'], answer: 0, feedback: { cyane: 'cyane is the Kinyarwanda spelling. Burundian Kirundi writes cane.', neza: 'neza means "well". "Very much" is cane.' }, explain: 'cane means very or a lot.' },
+          { type: 'build', prompt: 'Build "Please" (I beg you).', tiles: ['Nda', 'ku', 'gu', 'savye', 'U'], answer: ['Nda', 'gu', 'savye'], explain: 'N- + -da- + -gu- (you) + -savye. The object is gu-, not ku-, because s is voiceless (Dahl\'s law).' },
+          { type: 'choose', prompt: 'You bump into someone your age at the market. You say:', options: ['Mbabarira', 'Kaze', 'Ego'], answer: 0, explain: 'Mbabarira means "forgive me", the everyday sorry.' },
+          { type: 'choose', prompt: 'A visitor arrives at your door. You greet them with:', options: ['Oya', 'Kaze', 'Cane'], answer: 1, explain: 'Kaze is the Burundian "welcome".' }
+        ]
+      },
+      {
+        id: 'u1l3', title: 'Introduce yourself', teach: ['witwande', 'nitwa', 'ubahe', 'mbai', 'ndanezerewe', 'nanje', 'niahejo', 'mugireamahoro'],
+        grammar: {
+          title: 'Same verb, different person prefix',
+          body: [
+            'Witwa nde? and Nitwa … are the same verb, -itwa "be called". Only the subject prefix changes: w- (you) or n- (I).',
+            'In Mba i Bujumbura the n- for I turns into m- because it sits before b. Sounds next to each other adjust like this all the time in Kirundi.',
+            'To say goodbye, wish peace: Ugire amahoro to one friend, Mugire amahoro to a group or an elder.'
+          ],
+          examples: [['Witwa nde? Nitwa Jesse.', 'What is your name? My name is Jesse.'], ['Uba he? Mba i Gitega.', 'Where do you live? I live in Gitega.'], ["Ni ah'ejo!", 'See you tomorrow!']]
+        },
+        exercises: [
+          { type: 'fill', prompt: 'Someone asks Witwa nde? Answer.', sentence: '___ Jesse.', en: 'My name is Jesse.', options: ['Nitwa', 'Witwa', 'Bitwa'], answer: 0, feedback: { Witwa: 'w- means you. Witwa Jesse would be "your name is Jesse". Use n- (I): Nitwa.', Bitwa: 'There is no b- subject prefix for I. Use n-: Nitwa.' }, explain: 'n- (I) + -itwa (be called) = Nitwa.' },
+          { type: 'choose', prompt: 'What does Uba he? mean?', rn: 'Uba he?', options: ['Where do you live?', 'Who are you?', 'Where are you going?'], answer: 0, explain: 'u- (you) + -ba (live, be) + he (where).' },
+          { type: 'build', prompt: 'Build "I live in Gitega".', tiles: ['Mba', 'Nba', 'i', 'Gitega', 'Uba'], answer: ['Mba', 'i', 'Gitega'], explain: 'n- becomes m- before b, so it is Mba, never Nba.' },
+          { type: 'choose', prompt: 'You leave a meeting with three older women. Say goodbye:', options: ['Ugire amahoro', 'Mugire amahoro', 'Bwakeye'], answer: 1, explain: 'Mu- addresses several people, and is respectful too.' }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'u2', title: 'People and noun classes 1 and 2', short: 'People',
+    lessons: [
+      {
+        id: 'u2l1', title: 'Umuntu, abantu', teach: ['umuntu', 'umwana', 'umugabo', 'umugore', 'umukobwa', 'umuhungu'],
+        grammar: {
+          title: 'A noun is augment + class prefix + stem',
+          body: [
+            'Every Kirundi noun belongs to a noun class, marked by its prefix. People are class 1 in the singular and class 2 in the plural.',
+            'u- mu- ntu: the first vowel (u-) is the augment, mu- is the class 1 prefix, -ntu is the stem. For the plural, swap the whole front: a- ba- ntu.',
+            'Before a vowel, mu- becomes mw-: umwana (child). In the plural, aba- + -ana merge to abana.'
+          ],
+          examples: [['umuntu → abantu', 'person → people'], ['umwana → abana', 'child → children'], ['Abahungu barakina.', 'The boys are playing.']]
+        },
+        exercises: [
+          { type: 'fill', prompt: 'Make it plural.', sentence: 'umwana → ___', en: 'child → children', options: ['abana', 'imyana', 'amana'], answer: 0, feedback: { imyana: 'imi-/imy- is class 4 (trees, plants). People use class 2: abana.', amana: 'ama- is class 6. People take aba-: abana.' }, explain: 'Class 1 umu-/umw- pairs with class 2 aba-.' },
+          { type: 'choose', prompt: 'Which word means "girls"?', options: ['abakobwa', 'umukobwa', 'abahungu'], answer: 0, explain: 'aba- marks the plural of people: abakobwa.' },
+          { type: 'build', prompt: 'Build "women" from its pieces.', tiles: ['a', 'u', 'ba', 'mu', 'gore'], answer: ['a', 'ba', 'gore'], explain: 'augment a- + class 2 prefix ba- + stem -gore = abagore.' },
+          { type: 'fill', prompt: 'Make it plural.', sentence: 'umuhungu → ___', en: 'boy → boys', options: ['abahungu', 'imihungu'], answer: 0, feedback: { imihungu: 'imi- is the class 4 plural for things like trees. Boys are people: abahungu.' }, explain: 'umu- → aba-.' }
+        ]
+      },
+      {
+        id: 'u2l2', title: 'Friends, family and work', teach: ['umwigisha', 'umunyeshure', 'umuganga', 'umukozi', 'umushitsi', 'umugenzi', 'umuvyeyi'],
+        grammar: {
+          title: 'Class 1/2 holds almost every word for a person',
+          body: [
+            'Jobs, roles and relationships are class 1/2, so once you know umu-/aba-, every new person-word comes with its plural for free.',
+            'Watch the stems that start with a vowel: umw-igisha (teacher) → ab-igisha (teachers).',
+            'Burundian spelling to keep: umunyeshure (not -shuri), umushitsi (not -shyitsi), umuvyeyi (not umubyeyi). Kirundi has vy, sh, c where Kinyarwanda has by, shy, cy.'
+          ],
+          examples: [['Ndi umunyeshure.', 'I am a student.'], ['Abavyeyi banje.', 'My parents.'], ['Kaze, mushitsi!', 'Welcome, guest!']]
+        },
+        exercises: [
+          { type: 'choose', prompt: 'Which is the Burundian word for "student"?', options: ['umunyeshure', 'umunyeshuri'], answer: 0, explain: 'umunyeshuri is the Kinyarwanda form.' },
+          { type: 'fill', prompt: 'Make it plural.', sentence: 'umwigisha → ___', en: 'teacher → teachers', options: ['abigisha', 'abawigisha', 'imigisha'], answer: 0, feedback: { abawigisha: 'mw- is just mu- before a vowel. Swap it for b-: abigisha.', imigisha: 'imi- is class 4. People take class 2: abigisha.' }, explain: 'umw- before a vowel, ab- in the plural.' },
+          { type: 'choose', prompt: 'What does umugenzi mean?', rn: 'umugenzi', options: ['friend', 'doctor', 'guest'], answer: 0, explain: 'umugenzi wanje = my friend.' },
+          { type: 'build', prompt: 'Build "parents".', tiles: ['a', 'ba', 'vyeyi', 'byeyi', 'mu'], answer: ['a', 'ba', 'vyeyi'], explain: 'Kirundi spells it vy: abavyeyi.' }
+        ]
+      },
+      {
+        id: 'u2l3', title: 'Agreement: making words match', teach: ['mwiza', 'muto', 'munini', 'wanje', 'uyu'],
+        grammar: {
+          title: 'The noun\'s class spreads to every word that agrees with it',
+          body: [
+            'Adjectives, possessives, demonstratives and verbs all copy a marker from the noun. This is concord, the heart of a Bantu language.',
+            'For classes 1 and 2: adjectives take mu-/ba- (mwiza, beza), "my" is wanje/banje, "this/these" is uyu/aba, and the verb\'s subject prefix is a-/ba-.',
+            'Change the noun and everything else follows: Umwana mwiza arakina → Abana beza barakina.'
+          ],
+          table: { head: ['', 'Class 1 (one)', 'Class 2 (many)'], rows: [['Noun', 'umwana', 'abana'], ['Adjective -iza', 'mwiza', 'beza'], ['My', 'wanje', 'banje'], ['This / these', 'uyu', 'aba'], ['Verb subject', 'a-rakina', 'ba-rakina']] },
+          examples: [['Umwana mwiza arakina.', 'The good child is playing.'], ['Abana beza barakina.', 'The good children are playing.'], ['Uyu mugabo ni umuganga.', 'This man is a doctor.']]
+        },
+        exercises: [
+          { type: 'fill', prompt: 'Make the adjective agree.', sentence: 'Abana ___ barakina.', en: 'The good children are playing.', options: ['beza', 'mwiza', 'meza'], answer: 0, feedback: { mwiza: 'mwiza is class 1 (one child). Abana is class 2, so use beza.', meza: 'meza is class 6, for words like amakuru. Abana is class 2: beza.' }, explain: 'Class 2 adjectives take ba-: ba + iza = beza.' },
+          { type: 'fill', prompt: 'Make "my" agree.', sentence: 'Umugenzi ___.', en: 'My friend.', options: ['wanje', 'banje'], answer: 0, feedback: { banje: 'banje agrees with class 2 (abagenzi). One friend is class 1: wanje.' }, explain: 'Class 1 possessive: wanje.' },
+          { type: 'fill', prompt: 'Choose the verb that agrees.', sentence: 'Abakozi ___.', en: 'The workers are working.', options: ['barakora', 'arakora', 'turakora'], answer: 0, feedback: { arakora: 'a- is the class 1 subject (one person). Abakozi is class 2: ba-rakora.', turakora: 'tu- means we. The subject here is abakozi, class 2: barakora.' }, explain: 'Class 2 subject prefix ba-.' },
+          { type: 'build', prompt: 'Build "The good children are playing".', tiles: ['Abana', 'Umwana', 'beza', 'mwiza', 'barakina', 'arakina'], answer: ['Abana', 'beza', 'barakina'], explain: 'Every word carries class 2: aba-, b-, ba-.' }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'u3', title: 'Present-tense verbs and their morphemes', short: 'Verbs',
+    lessons: [
+      {
+        id: 'u3l1', title: 'Kuba: to be', teach: ['kuba', 'ndi', 'bari'],
+        grammar: {
+          title: 'Kuba is irregular in the present',
+          body: [
+            'For "am / is / are" with a person, Kirundi uses the short stem -ri: ndi, uri, ari, turi, muri, bari. After n- the r turns into d, so it is ndi, not nri.',
+            'To say what something is, use ni: Uyu ni umwigisha (this is a teacher). With I or we, use the -ri forms: Ndi umunyeshure.',
+            'The infinitive kuba also means "to live somewhere": Mba i Bujumbura.'
+          ],
+          table: { head: ['Person', 'Kirundi', 'English'], rows: [['I', 'ndi', 'I am'], ['you', 'uri', 'you are'], ['he, she', 'ari', 'he / she is'], ['we', 'turi', 'we are'], ['you all', 'muri', 'you (all) are'], ['they', 'bari', 'they are']] },
+          examples: [['Ndi umunyeshure.', 'I am a student.'], ['Turi abagenzi.', 'We are friends.'], ['Abana bari i Ngozi.', 'The children are in Ngozi.']]
+        },
+        exercises: [
+          { type: 'fill', prompt: 'Say "I am a student".', sentence: '___ umunyeshure.', en: 'I am a student.', options: ['Ndi', 'Ari', 'Bari'], answer: 0, feedback: { Ari: 'ari means he or she is. For I, use ndi.', Bari: 'bari means they are. For I, use ndi.' }, explain: 'n- + -ri, with r becoming d after n: ndi.' },
+          { type: 'fill', prompt: 'Make the verb agree with abana.', sentence: 'Abana ___ i Ngozi.', en: 'The children are in Ngozi.', options: ['bari', 'ari', 'turi'], answer: 0, feedback: { ari: 'a- is class 1 (one child). Abana is class 2: bari.', turi: 'turi means we are.' }, explain: 'Class 2 subject ba- + -ri.' },
+          { type: 'choose', prompt: 'What does Turi abagenzi mean?', rn: 'Turi abagenzi.', options: ['We are friends.', 'They are friends.', 'You are my friend.'], answer: 0, explain: 'tu- = we.' }
+        ]
+      },
+      {
+        id: 'u3l2', title: 'Kugenda, gukunda: the -ra- present', teach: ['kugenda', 'gukunda', 'gukina', 'gukora', 'kuvuga', 'gusoma', 'kurya', 'kunywa'],
+        grammar: {
+          title: 'Subject + -ra- + root + -a',
+          body: [
+            'A present-tense verb is built in slots: subject prefix, then the marker -ra-, then the root, then the final vowel -a. Nda-kund-a = I love.',
+            'The subject prefixes are n- (I), u- (you), a- (he/she), tu- (we), mu- (you all) and ba- (they). After n-, -ra- is pronounced and written -da-.',
+            'The infinitive is ku- + root + -a, but ku- becomes gu- when the root starts with a voiceless consonant: kugenda but gukunda, gusoma. This is Dahl\'s law.',
+            'Good to know: -ra- is used when the verb ends the clause or is in focus. When an object follows closely, you will often hear it without -ra-: Nkunda Ikirundi. The Morpheme Builder shows both.'
+          ],
+          table: { head: ['Person', 'gukunda', 'kugenda'], rows: [['I', 'ndakunda', 'ndagenda'], ['you', 'urakunda', 'uragenda'], ['he, she', 'arakunda', 'aragenda'], ['we', 'turakunda', 'turagenda'], ['you all', 'murakunda', 'muragenda'], ['they', 'barakunda', 'baragenda']] },
+          examples: [['Ndagenda.', 'I am going.'], ['Abana barakina.', 'The children are playing.'], ['Muravuga Ikirundi?', 'Do you (all) speak Kirundi?']]
+        },
+        exercises: [
+          { type: 'build', prompt: 'Build "I am going".', tiles: ['N', 'da', 'ra', 'gend', 'a', 'Tu'], answer: ['N', 'da', 'gend', 'a'], explain: 'N- + -da- (ra after n) + gend + -a.' },
+          { type: 'choose', prompt: 'What does Barakina mean?', rn: 'Barakina', options: ['They are playing.', 'We are playing.', 'He is playing.'], answer: 0, explain: 'ba- = they.' },
+          { type: 'choose', prompt: 'Which is the correct infinitive "to read"?', options: ['gusoma', 'kusoma'], answer: 0, explain: 's is voiceless, so ku- becomes gu-: gusoma.' },
+          { type: 'fill', prompt: 'Make the verb agree.', sentence: 'Umwana ___.', en: 'The child is playing.', options: ['arakina', 'barakina', 'ndakina'], answer: 0, feedback: { barakina: 'ba- is class 2 (many). One child is class 1: a-rakina.', ndakina: 'nda- means I. The subject is umwana: arakina.' }, explain: 'Class 1 subject prefix a-.' },
+          { type: 'fill', prompt: 'Say "We are working".', sentence: '___kora.', en: 'We are working.', options: ['Tura', 'Dura', 'Bara'], answer: 0, feedback: { Dura: 'tu- only becomes du- before a voiceless consonant. Here the next consonant is r, which is voiced, so it stays tu-.', Bara: 'ba- means they.' }, explain: 'tu- + -ra- + kor + -a.' }
+        ]
+      },
+      {
+        id: 'u3l3', title: 'Objects inside the verb, and -zo-', teach: ['ndagukunda', 'arankunda', 'gufasha', 'kubona', 'nzogenda', 'ejo'],
+        grammar: {
+          title: 'The object slot sits right before the root',
+          body: [
+            'Kirundi puts pronoun objects inside the verb: subject + tense + OBJECT + root + -a. Nda-gu-kund-a = I love you.',
+            'Object markers: -n- (me), -ku- (you), -mu- (him/her), -tu- (us), -ba- (you all / them). Dahl\'s law applies here too: -ku- becomes -gu- before k, f, s and other voiceless consonants (ndagufasha), but stays -ku- before b (ndakubona).',
+            'Swap -ra- for -zo- and you have the future: Nzogenda = I will go. (Kinyarwanda uses -za-.)'
+          ],
+          examples: [['Ndagukunda.', 'I love you.'], ['Ndakubona.', 'I see you.'], ['Nzoza ejo.', 'I will come tomorrow.']]
+        },
+        exercises: [
+          { type: 'build', prompt: 'Build "I love you".', tiles: ['N', 'da', 'gu', 'ku', 'kund', 'a'], answer: ['N', 'da', 'gu', 'kund', 'a'], explain: 'The object you is gu- here, because the root starts with voiceless k.' },
+          { type: 'choose', prompt: 'What does Arankunda mean?', rn: 'Arankunda', options: ['He / she loves me.', 'I love him / her.', 'They love me.'], answer: 0, explain: 'a- (he/she) + -ra- + -n- (me) + kund + -a.' },
+          { type: 'fill', prompt: 'Say "I am helping you".', sentence: 'Nda___fasha.', en: 'I am helping you.', options: ['gu', 'ku'], answer: 0, feedback: { ku: 'f is voiceless, so by Dahl\'s law ku- becomes gu-: ndagufasha.' }, explain: 'ku → gu before voiceless f.' },
+          { type: 'fill', prompt: 'Say "I see you".', sentence: 'Nda___bona.', en: 'I see you.', options: ['ku', 'gu'], answer: 0, feedback: { gu: 'b is voiced, so Dahl\'s law does not apply. It stays ku-: ndakubona.' }, explain: 'b is voiced, so ku- stays ku-.' },
+          { type: 'choose', prompt: 'What does Nzogenda ejo mean?', rn: 'Nzogenda ejo.', options: ['I will go tomorrow.', 'I went yesterday.', 'I am going now.'], answer: 0, explain: '-zo- marks the future. (ejo can mean yesterday too, but the verb here is future.)' }
+        ]
+      }
+    ]
+  }
+];
+const ALL_LESSONS = UNITS.flatMap(u => u.lessons.map(l => ({ ...l, unitId: u.id })));
+
+/* Dialogues. Lines with a blank ("___") are yours to complete. */
+const DIALOGUES = [
+  {
+    id: 'd1', title: 'Greeting an elder', place: 'A hillside near Gitega, early morning',
+    culture: 'Greet elders first and unhurried, using the plural forms (mw-, mu-) as a mark of respect. Calling an older woman mawe (mother) and an older man data (father) is warm and polite, even if they are not your parents.',
+    them: 'Mukecuru (older woman)', vocab: ['bwakeye', 'amakuru', 'murakoze', 'urakomeye'],
+    lines: [
+      { who: 'you', rn: '___, mawe!', en: 'Good morning, mother!', options: ['Bwakeye', 'Mwiriwe', "Ni ah'ejo"], answer: 'Bwakeye', feedback: { Mwiriwe: "Mwiriwe is for the afternoon and evening. It's early morning: Bwakeye.", "Ni ah'ejo": "Ni ah'ejo means see you tomorrow. You're arriving, so greet her: Bwakeye." } },
+      { who: 'them', rn: 'Bwakeye, mwana wanje. Amakuru?', en: 'Good morning, my child. How are you?' },
+      { who: 'you', rn: 'Ni ___, namwe?', en: 'Fine, and you?', options: ['meza', 'mwiza', 'beza'], answer: 'meza', feedback: { mwiza: 'mwiza agrees with a class 1 noun like umwana. Amakuru is class 6, so -iza becomes meza.', beza: 'beza agrees with class 2 (people). Amakuru is class 6: meza.' } },
+      { who: 'them', rn: 'Ni meza. Urakomeye?', en: 'Fine. Are you well?' },
+      { who: 'you', rn: '___.', en: 'I am well.', options: ['Ndakomeye', 'Urakomeye', 'Barakomeye'], answer: 'Ndakomeye', feedback: { Urakomeye: 'u- means you: that asks her the question again. Answer about yourself with n- + -ra- = nda-.', Barakomeye: 'ba- means they. You are talking about yourself: Ndakomeye.' } },
+      { who: 'them', rn: 'Ni vyiza. Ugire amahoro.', en: 'Good. Go in peace.' },
+      { who: 'you', rn: '___ cane, mawe!', en: 'Thank you very much, mother!', options: ['Murakoze', 'Urakoze'], answer: 'Murakoze', feedback: { Urakoze: 'Urakoze is correct Kirundi, but it is the familiar form. For an elder, the plural Murakoze shows respect.' } }
+    ]
+  },
+  {
+    id: 'd2', title: 'Buying fruit at the market', place: 'Central market, Bujumbura',
+    culture: 'Sellers greet you with Kaze! Polite haggling is normal for fruit and vegetables; keep it friendly. Prices are in Burundian francs (amafaranga).',
+    them: 'Umudandaji (seller)', vocab: ['umuneke', 'icunga', 'amafaranga', 'angahe', 'mpa', 'kaze'],
+    lines: [
+      { who: 'them', rn: 'Kaze! Ushaka iki?', en: 'Welcome! What would you like?' },
+      { who: 'you', rn: 'Mpa imineke ___.', en: 'Give me five bananas.', options: ['itanu', 'batanu', 'atanu'], answer: 'itanu', feedback: { batanu: 'ba- is for class 2 people (abantu batanu). imineke is class 4, whose numbers take i-: itanu.', atanu: 'a- is for class 6 (amacunga atanu). imineke is class 4: itanu.' } },
+      { who: 'them', rn: 'Ego. N\'ibindi?', en: 'Sure. Anything else?' },
+      { who: 'you', rn: 'Amacunga abiri. Ni ___?', en: 'Two oranges. How much is it?', options: ['angahe', 'nde', 'he'], answer: 'angahe', feedback: { nde: 'nde means who. For a price, ask angahe (how many / how much).', he: 'he means where. For a price: angahe.' } },
+      { who: 'them', rn: 'Ni amafaranga igihumbi.', en: "It's a thousand francs." },
+      { who: 'you', rn: 'Ni ___! Gabanya gato.', en: "That's a lot! Lower it a little.", options: ['menshi', 'benshi', 'myinshi'], answer: 'menshi', feedback: { benshi: 'benshi agrees with class 2 people. amafaranga is class 6, so -nshi takes me-: menshi.', myinshi: 'myinshi agrees with class 4. amafaranga is class 6: menshi.' } },
+      { who: 'them', rn: 'Sawa, kubera ni wewe.', en: "Okay, since it's you." },
+      { who: 'you', rn: '___!', en: 'Thank you! (to the seller, politely)', options: ['Murakoze', 'Mbabarira', 'Kaze'], answer: 'Murakoze', feedback: { Mbabarira: 'Mbabarira means sorry. You want to thank her: Murakoze.', Kaze: 'Kaze means welcome. To thank: Murakoze.' } }
+    ]
+  },
+  {
+    id: 'd3', title: 'Meeting a new classmate', place: 'University campus, Bujumbura',
+    culture: 'Between students the singular (u-) forms are normal. Shaking hands while greeting is common; with someone older, support your right forearm with your left hand as a sign of respect.',
+    them: 'Keza (classmate)', vocab: ['witwande', 'nitwa', 'ubahe', 'mbai', 'umunyeshure', 'nanje'],
+    lines: [
+      { who: 'them', rn: 'Amahoro! Witwa nde?', en: 'Hello! What is your name?' },
+      { who: 'you', rn: '___ Jesse. Na wewe?', en: 'My name is Jesse. And you?', options: ['Nitwa', 'Witwa', 'Yitwa'], answer: 'Nitwa', feedback: { Witwa: 'w- means you, so this would ask her name back. For yourself, n-: Nitwa.', Yitwa: 'y- here would mean he or she. For yourself: Nitwa.' } },
+      { who: 'them', rn: 'Nitwa Keza. Uba he?', en: 'I am Keza. Where do you live?' },
+      { who: 'you', rn: '___ i Rohero.', en: 'I live in Rohero.', options: ['Mba', 'Nba', 'Uba'], answer: 'Mba', feedback: { Nba: 'n- changes to m- before b. Write and say Mba.', Uba: 'u- means you. For I: Mba.' } },
+      { who: 'them', rn: 'Uri umunyeshure hano?', en: 'Are you a student here?' },
+      { who: 'you', rn: 'Ego, ndi ___.', en: 'Yes, I am a student.', options: ['umunyeshure', 'abanyeshure', 'umunyeshuri'], answer: 'umunyeshure', feedback: { abanyeshure: 'abanyeshure is the plural (students). You are one person: umunyeshure.', umunyeshuri: 'That is the Kinyarwanda spelling. In Burundi: umunyeshure.' } },
+      { who: 'them', rn: 'Ndanezerewe kukubona!', en: 'Pleased to meet you!' },
+      { who: 'you', rn: '___ ndanezerewe kukubona.', en: 'I am pleased to meet you too.', options: ['Nanje', 'Nawe', 'Oya'], answer: 'Nanje', feedback: { Nawe: 'nawe means "and you". You want "me too": Nanje.', Oya: 'Oya means no!' } }
+    ]
+  }
+];
+
+/* =====================================================================
+   MORPHEME BUILDER DATA AND RULES
+   ===================================================================== */
+const SUBJECTS = [
+  { id: 'n', rn: 'n', en: 'I', third: false, person: '1s' },
+  { id: 'u', rn: 'u', en: 'you', third: false, person: '2s' },
+  { id: 'a', rn: 'a', en: 'he / she', third: true, person: '3s' },
+  { id: 'tu', rn: 'tu', en: 'we', third: false, person: '1p' },
+  { id: 'mu', rn: 'mu', en: 'you all', third: false, person: '2p' },
+  { id: 'ba', rn: 'ba', en: 'they', third: false, person: '3p' }
+];
+const TENSES = [
+  { id: 'ra', rn: 'ra', label: 'Present -ra-', en: 'present (verb in focus)' },
+  { id: '0', rn: '', label: 'Present, short', en: 'present, before an object' },
+  { id: 'zo', rn: 'zo', label: 'Future -zo-', en: 'future' }
+];
+const OBJECTS = [
+  { id: '', rn: '', en: '', label: 'none' },
+  { id: 'n', rn: 'n', en: 'me', person: '1s' },
+  { id: 'ku', rn: 'ku', en: 'you', person: '2s' },
+  { id: 'mu', rn: 'mu', en: 'him / her', person: '3s' },
+  { id: 'tu', rn: 'tu', en: 'us', person: '1p' },
+  { id: 'ba', rn: 'ba', en: 'them / you all', person: '3p' }
+];
+const ROOTS = [
+  { id: 'kund', inf: 'gukunda', en: 'love', s: 'loves', trans: true },
+  { id: 'bon', inf: 'kubona', en: 'see', s: 'sees', trans: true },
+  { id: 'fash', inf: 'gufasha', en: 'help', s: 'helps', trans: true },
+  { id: 'sur', inf: 'gusura', en: 'visit', s: 'visits', trans: true },
+  { id: 'gend', inf: 'kugenda', en: 'go', s: 'goes' },
+  { id: 'kin', inf: 'gukina', en: 'play', s: 'plays' },
+  { id: 'kor', inf: 'gukora', en: 'work', s: 'works' },
+  { id: 'vug', inf: 'kuvuga', en: 'speak', s: 'speaks' },
+  { id: 'som', inf: 'gusoma', en: 'read', s: 'reads' },
+  { id: 'ry', inf: 'kurya', en: 'eat', s: 'eats' },
+  { id: 'nyw', inf: 'kunywa', en: 'drink', s: 'drinks' },
+  { id: 'z', inf: 'kuza', en: 'come', s: 'comes' }
+];
+const VOICELESS = /^(p|t|k|s|f|c|h|sh)/;
+const firstC = s => (s || '').replace(/^[aeiou]+/, '');
+
+// Pure function: assemble a verb from slots and explain every sound change.
+function buildVerb(subjId, tenseId, objId, rootId) {
+  const S = SUBJECTS.find(x => x.id === subjId), T = TENSES.find(x => x.id === tenseId);
+  const O = OBJECTS.find(x => x.id === objId) || OBJECTS[0], R = ROOTS.find(x => x.id === rootId);
+  const rules = [];
+  const reflexive = O.id && ((S.person === O.person) || (S.id === 'mu' && O.id === 'ba') || (S.id === 'ba' && O.id === 'ba'));
+  if (O.id && !R.trans) return { error: `"${R.en}" does not take an object here. Pick love, see, help or visit, or choose no object.` };
+  if (reflexive) return { error: 'Subject and object are the same person. Kirundi uses a reflexive marker -i- for that (ndikunda, "I love myself"), which this builder doesn\'t cover yet.' };
+
+  const root = R.id, fin = 'a';
+  // object surface form
+  let obj = O.rn;
+  if (obj === 'ku' || obj === 'tu') {
+    if (VOICELESS.test(root)) { const n = obj === 'ku' ? 'gu' : 'du'; rules.push(`Dahl's law: -${obj}- becomes -${n}- because the next consonant (${root[0]}) is voiceless.`); obj = n; }
+  } else if (obj === 'n') {
+    if (/^[bpfv]/.test(root)) { obj = 'm'; rules.push(`-n- (me) becomes -m- before ${root[0]}.`); }
+  }
+  // tense surface form
+  let tense = T.rn;
+  const afterSubj = tense || obj || root;
+  // subject surface form
+  let subj = S.rn;
+  if (subj === 'n') {
+    if (/^r/.test(afterSubj)) { if (tense === 'ra') { tense = 'da'; rules.push('After n-, -ra- is pronounced and written -da-.'); } }
+    else if (/^[bpfv]/.test(afterSubj)) { subj = 'm'; rules.push(`n- (I) becomes m- before ${afterSubj[0]}.`); }
+  }
+  if (subj === 'tu' && VOICELESS.test(firstC(afterSubj))) { subj = 'du'; rules.push(`Dahl's law: tu- becomes du- because the next consonant (${afterSubj[0]}) is voiceless.`); }
+  if (!tense && !obj && R.id === 'ry' && subj === 'n') { rules.push('n + r is pronounced nd: ndya.'); }
+
+  const parts = [{ t: subj, k: 's', g: S.en }];
+  if (tense) parts.push({ t: tense, k: 't', g: T.id === 'zo' ? 'future' : 'present' });
+  if (obj) parts.push({ t: obj, k: 'o', g: O.en });
+  let rootShown = root;
+  if (subj === 'n' && !tense && !obj && root === 'ry') rootShown = 'dy';
+  parts.push({ t: rootShown, k: 'r', g: R.en });
+  parts.push({ t: fin, k: 'f', g: 'final vowel' });
+  let word = parts.map(p => p.t).join('');
+  word = word.charAt(0).toUpperCase() + word.slice(1);
+
+  const verb = T.id === 'zo' ? `will ${R.en}` : (S.third ? R.s : R.en);
+  let en = `${S.en.charAt(0).toUpperCase() + S.en.slice(1)} ${verb}${O.id ? ' ' + O.en : ''}`;
+  if (S.id === 'a' && T.id !== 'zo') en = `He / she ${R.s}${O.id ? ' ' + O.en : ''}`;
+  if (T.id === '0') rules.push('Short present: no -ra-. Used when an object or another word follows straight after, e.g. Nkunda Ikirundi.');
+  if (T.id === 'ra' && !O.id) rules.push('-ra- puts the verb in focus; it is the natural form when the verb ends the sentence.');
+  return { word, parts, en, rules };
+}
+
+/* =====================================================================
+   PROGRESS, STORAGE, SRS
+   ===================================================================== */
+const STORE_KEY = 'kirundi-app-v1';
+const DAY = 86400000;
+const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const freshProgress = () => ({ app: 'kirundi', version: 1, xp: 0, streak: 0, lastDay: null, today: { day: localDay(), xp: 0 }, lessons: {}, dialogues: {}, srs: {}, goal: 30 });
+
+const storage = (() => {
+  let mem = null, ok = true;
+  try { const k = '__k'; localStorage.setItem(k, '1'); localStorage.removeItem(k); } catch (e) { ok = false; }
+  return {
+    ok,
+    load() { if (!ok) return mem; try { const s = localStorage.getItem(STORE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return mem; } },
+    save(v) { mem = v; if (!ok) return; try { localStorage.setItem(STORE_KEY, JSON.stringify(v)); } catch (e) { } }
+  };
+})();
+
+function normalize(p) {
+  const base = freshProgress();
+  if (!p || p.app !== 'kirundi') return base;
+  return { ...base, ...p, today: p.today && p.today.day === localDay() ? p.today : { day: localDay(), xp: 0 } };
+}
+
+function addXp(p, amount) {
+  const today = localDay();
+  const yest = localDay(new Date(Date.now() - DAY));
+  let streak = p.streak;
+  if (p.lastDay !== today) streak = p.lastDay === yest ? p.streak + 1 : 1;
+  const t = p.today.day === today ? p.today : { day: today, xp: 0 };
+  return { ...p, xp: p.xp + amount, streak, lastDay: today, today: { day: today, xp: t.xp + amount } };
+}
+
+function unlockCards(p, ids) {
+  const srs = { ...p.srs };
+  ids.forEach(id => { if (!srs[id] && VOCAB_BY_ID[id]) srs[id] = { due: Date.now(), ivl: 0, ease: 2.5, reps: 0, lapses: 0 }; });
+  return { ...p, srs };
+}
+
+// Simplified SM-2. ivl is in days; "again" re-queues the card in 1 minute.
+function schedule(card, grade) {
+  let { ivl, ease, reps, lapses } = card;
+  if (grade === 'again') { return { ...card, reps: 0, lapses: lapses + 1, ease: Math.max(1.3, ease - 0.2), ivl: 0, due: Date.now() + 60000 }; }
+  if (grade === 'good') ivl = reps === 0 ? 1 : reps === 1 ? 3 : Math.round(ivl * ease);
+  if (grade === 'easy') { ivl = reps === 0 ? 3 : Math.round(Math.max(ivl, 1) * ease * 1.3); ease = ease + 0.15; }
+  return { ...card, ivl, ease, reps: reps + 1, due: Date.now() + ivl * DAY };
+}
+const ivlLabel = d => d === 0 ? '1 min' : d === 1 ? '1 day' : d < 30 ? `${d} days` : `${Math.round(d / 30)} mo`;
+
+/* =====================================================================
+   SPEECH: native audio first, then Web Speech fallback.
+   To attach a recording, set audio: 'data:audio/mpeg;base64,...' (or a URL
+   in your own hosting) on a VOCAB entry.
+   ===================================================================== */
+function pickVoice() {
+  const vs = (window.speechSynthesis && speechSynthesis.getVoices()) || [];
+  for (const lang of ['rn', 'rw', 'sw', 'lg', 'it', 'es']) { const v = vs.find(x => x.lang && x.lang.toLowerCase().startsWith(lang)); if (v) return v; }
+  return null;
+}
+function speak(text, audio, onFail) {
+  try {
+    if (audio) { new Audio(audio).play().catch(() => onFail && onFail()); return; }
+    if (!window.speechSynthesis) { onFail && onFail(); return; }
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text.replace(/[…?!]/g, ''));
+    const v = pickVoice(); if (v) { u.voice = v; u.lang = v.lang; }
+    u.rate = 0.8; speechSynthesis.speak(u);
+  } catch (e) { onFail && onFail(); }
+}
+
+/* =====================================================================
+   SMALL UI PIECES
+   ===================================================================== */
+const parseParts = s => (s || '').split('|').filter(Boolean).map(x => { const [t, k, g] = x.split('='); return { t, k, g }; });
+const clean = w => w.toLowerCase().replace(/[.,!?…;:"“”()—]/g, '');
+const lookupParts = w => { const c = clean(w); if (MORPH[c]) return parseParts(MORPH[c]); const v = VOCAB.find(x => clean(x.rn) === c); return v && v.p ? parseParts(v.p) : null; };
+
+function Morphs({ parts, big }) {
+  return (
+    <span className="inline-flex flex-wrap items-start gap-x-1 align-top">
+      {parts.map((p, i) => (
+        <span key={i} className="inline-flex flex-col items-center">
+          <span className={`m-${p.k} font-semibold ${big ? 'text-3xl sm:text-4xl' : ''}`}>{i > 0 && !big ? '-' : ''}{p.t}</span>
+          <span className={`text-[13px] leading-tight m-${p.k} opacity-90 max-w-[9rem] text-center`}>{p.g}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+// Renders a Kirundi sentence; in Breakdown Mode each known word is split into morphemes.
+function KText({ text, breakdown, className = '' }) {
+  if (!breakdown) return <span className={className}>{text}</span>;
+  const words = text.split(/(\s+)/);
+  return (
+    <span className={`inline-flex flex-wrap items-start gap-x-3 gap-y-2 ${className}`}>
+      {words.filter(w => w.trim()).map((w, i) => {
+        const parts = lookupParts(w);
+        return parts ? <Morphs key={i} parts={parts} /> : <span key={i}>{w}</span>;
+      })}
+    </span>
+  );
+}
+
+function SpeakBtn({ text, audio, toast, label = 'Listen' }) {
+  return (
+    <button type="button" aria-label={`${label}: ${text}`} onClick={() => speak(text, audio, () => toast('No speech voice is available in this browser.'))}
+      className="inline-flex items-center justify-center h-11 w-11 rounded-full bg-greensoft text-leaf hover:brightness-95 shrink-0">
+      <Volume2 size={20} />
+    </button>
+  );
+}
+
+function ClassBadge({ cls }) {
+  if (!cls || !NOUN_CLASSES[cls] || cls === 'pa') return null;
+  const c = NOUN_CLASSES[cls];
+  const tone = cls === 'conc' ? 'm-ag' : cls === 'verb' ? 'm-t' : cls === 'phr' ? 'text-muted' : 'm-np';
+  return <span className={`inline-flex items-center gap-1 rounded-full border border-line px-2.5 py-0.5 text-[13px] font-medium ${tone}`}>{c.label}{c.prefix ? ` · ${c.prefix}` : ''}</span>;
+}
+
+function Legend() {
+  return (
+    <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted">
+      {Object.entries(KINDS).map(([k, v]) => <span key={k} className="inline-flex items-center gap-1.5"><span className={`h-2.5 w-2.5 rounded-full bg-${k}`} />{v}</span>)}
+    </div>
+  );
+}
+
+function Btn({ children, kind = 'primary', className = '', ...rest }) {
+  const k = { primary: 'bg-fill text-white hover:brightness-110', ghost: 'bg-soft text-ink hover:brightness-95', danger: 'bg-flag text-white', outline: 'border-2 border-line bg-card text-ink hover:bg-soft' }[kind];
+  return <button type="button" className={`min-h-[44px] rounded-2xl px-5 font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed ${k} ${className}`} {...rest}>{children}</button>;
+}
+
+function Hills() {
+  return (
+    <svg viewBox="0 0 800 160" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-28 sm:h-36 w-full" aria-hidden="true">
+      <path d="M0 90 C120 40 220 70 320 50 C430 28 520 80 640 46 C720 24 770 40 800 36 L800 160 L0 160Z" fill="#ffffff" opacity=".10" />
+      <path d="M0 120 C90 80 180 100 280 84 C380 66 470 110 580 86 C680 64 740 90 800 76 L800 160 L0 160Z" fill="#ffffff" opacity=".16" />
+      <path d="M0 146 C140 118 250 138 400 124 C560 110 650 140 800 120 L800 160 L0 160Z" fill="var(--bg)" />
+      <g fill="#ce1126" stroke="#fff" strokeWidth="2">
+        {[[640, 28], [662, 18], [684, 30]].map(([x, y], i) => <path key={i} transform={`translate(${x} ${y}) scale(.9)`} d="M0-9 2.6-3.6 8.6-2.8 4.2 1.4 5.3 7.3 0 4.5-5.3 7.3-4.2 1.4-8.6-2.8-2.6-3.6Z" />)}
+      </g>
+    </svg>
+  );
+}
+
+/* =====================================================================
+   TAB 1: GUIDED PATH
+   ===================================================================== */
+function PathTab({ progress, openLesson, breakdown }) {
+  const done = id => !!progress.lessons[id];
+  const firstOpen = ALL_LESSONS.find(l => !done(l.id));
+  const isUnlocked = l => { const i = ALL_LESSONS.findIndex(x => x.id === l.id); return i === 0 || done(ALL_LESSONS[i - 1].id); };
+  const goalPct = Math.min(100, Math.round(progress.today.xp / progress.goal * 100));
+  const doneCount = ALL_LESSONS.filter(l => done(l.id)).length;
+  return (
+    <div>
+      <section className="relative overflow-hidden bg-leafdeep text-white">
+        <div className="relative z-10 mx-auto max-w-5xl px-4 sm:px-6 pt-8 pb-32 sm:pb-40 grid gap-6 md:grid-cols-[minmax(0,1fr)_auto] items-center">
+          <div>
+            <p className="text-white/80 text-[15px]">Amahoro! {doneCount} of {ALL_LESSONS.length} lessons done</p>
+            <h1 className="text-[34px] sm:text-[46px] leading-[1.05] font-bold mt-1">{firstOpen ? firstOpen.title : 'Unit 3 complete. Ni vyiza!'}</h1>
+            {firstOpen && <p className="mt-2 text-white/85">{UNITS.find(u => u.id === firstOpen.unitId).title}</p>}
+            {firstOpen && <Btn className="mt-5 bg-white !text-[#0f5e2b] hover:brightness-95" onClick={() => openLesson(firstOpen.id)}>Continue <ChevronRight size={18} /></Btn>}
+          </div>
+          <div className="flex items-center gap-4 rounded-3xl bg-white/10 p-4">
+            <div className="relative h-20 w-20">
+              <svg viewBox="0 0 36 36" className="h-20 w-20 -rotate-90"><circle cx="18" cy="18" r="15.5" fill="none" stroke="rgba(255,255,255,.25)" strokeWidth="4" /><circle cx="18" cy="18" r="15.5" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeDasharray={`${goalPct * 0.974} 100`} /></svg>
+              <span className="absolute inset-0 grid place-items-center text-lg font-bold">{goalPct}%</span>
+            </div>
+            <div><p className="font-semibold">Daily goal</p><p className="text-white/80 text-[15px]">{progress.today.xp} / {progress.goal} XP today</p></div>
+          </div>
+        </div>
+        <Hills />
+      </section>
+
+      <div className="mx-auto max-w-5xl px-4 sm:px-6 -mt-10 relative z-10 grid gap-6 lg:grid-cols-3 pb-10">
+        {UNITS.map((u, ui) => (
+          <section key={u.id} className="rounded-3xl border border-line bg-card p-5">
+            <p className="text-[13px] font-semibold text-flag">Unit {ui + 1}</p>
+            <h2 className="text-xl font-bold leading-tight">{u.title}</h2>
+            <ol className="mt-4 grid gap-3">
+              {u.lessons.map((l, li) => {
+                const unlocked = isUnlocked(l), d = done(l.id), current = firstOpen && firstOpen.id === l.id;
+                return (
+                  <li key={l.id} style={{ marginLeft: `${[0, 28, 8][li % 3]}px` }}>
+                    <button type="button" disabled={!unlocked} onClick={() => openLesson(l.id)}
+                      className={`w-full flex items-center gap-3 rounded-2xl p-2 pr-3 text-left min-h-[56px] ${unlocked ? 'hover:bg-soft' : 'opacity-55 cursor-not-allowed'} ${current ? 'ring-2 ring-[var(--green)]' : ''}`}>
+                      <span className={`grid place-items-center h-12 w-12 rounded-full shrink-0 border-b-4 ${d ? 'bg-fill text-white border-leafdeep' : unlocked ? 'bg-flag text-white border-[#8e0b1a]' : 'bg-soft text-muted border-line'}`}>
+                        {d ? <Check size={22} /> : unlocked ? <Star size={20} /> : <Lock size={18} />}
+                      </span>
+                      <span><span className="block font-semibold leading-tight">{l.title}</span><span className="text-[13px] text-muted">{d ? `Done · best ${progress.lessons[l.id].best}%` : `${l.teach.length} words · ${l.exercises.length} exercises`}</span></span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function shuffle(a, seed = 7) { const r = a.slice(); let s = seed; for (let i = r.length - 1; i > 0; i--) { s = (s * 9301 + 49297) % 233280; const j = Math.floor(s / 233280 * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; }
+
+function LessonPlayer({ lessonId, progress, setProgress, close, breakdown, toast }) {
+  const lesson = ALL_LESSONS.find(l => l.id === lessonId);
+  const steps = useMemo(() => [
+    ...lesson.teach.map(id => ({ kind: 'teach', id })),
+    { kind: 'grammar' },
+    ...lesson.exercises.map((ex, i) => ({ kind: 'ex', ex, i }))
+  ], [lessonId]);
+  const [queue, setQueue] = useState(() => steps.map((_, i) => i));
+  const [pos, setPos] = useState(0);
+  const [picked, setPicked] = useState(null);
+  const [built, setBuilt] = useState([]);
+  const [result, setResult] = useState(null); // {ok, msg}
+  const [misses, setMisses] = useState({});
+  const [finished, setFinished] = useState(null);
+
+  const step = steps[queue[pos]];
+  const total = queue.length;
+
+  const resetInputs = () => { setPicked(null); setBuilt([]); setResult(null); };
+  const next = () => {
+    if (pos + 1 >= queue.length) return finish();
+    setPos(pos + 1); resetInputs();
+  };
+  const finish = () => {
+    const exCount = lesson.exercises.length;
+    const missed = Object.keys(misses).length;
+    const pct = Math.round((exCount - missed) / exCount * 100);
+    const gained = 10 + (missed === 0 ? 5 : 0);
+    setProgress(p => {
+      let q = addXp(p, gained);
+      const prev = q.lessons[lesson.id];
+      q = { ...q, lessons: { ...q.lessons, [lesson.id]: { best: Math.max(pct, prev ? prev.best : 0), at: Date.now() } } };
+      return unlockCards(q, lesson.teach);
+    });
+    setFinished({ pct, gained });
+  };
+
+  const check = () => {
+    const ex = step.ex; let ok, msg;
+    if (ex.type === 'build') {
+      const ans = built.map(i => shuffledTiles[i]);
+      ok = ans.join('|') === ex.answer.join('|');
+      msg = ok ? ex.explain : `Answer: ${ex.answer.join(' + ')} → ${ex.answer.join('')}. ${ex.explain}`;
+    } else if (ex.type === 'fill') {
+      const opt = ex.options[picked]; ok = picked === ex.answer;
+      msg = ok ? ex.explain : ((ex.feedback && ex.feedback[opt]) || ex.explain);
+    } else { ok = picked === ex.answer; msg = ok ? ex.explain : `Correct answer: ${ex.options[ex.answer]}. ${ex.explain}`; }
+    setResult({ ok, msg });
+    if (!ok) {
+      if (!misses[step.i]) setQueue(q => [...q, queue[pos]]);
+      setMisses(m => ({ ...m, [step.i]: true }));
+    }
+  };
+
+  const shuffledTiles = useMemo(() => step && step.kind === 'ex' && step.ex.type === 'build' ? shuffle(step.ex.tiles, step.i + 3) : [], [step]);
+
+  if (finished) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-14 text-center pop">
+        <span className="mx-auto grid place-items-center h-24 w-24 rounded-full bg-greensoft text-leaf"><Trophy size={46} /></span>
+        <h2 className="text-[36px] font-bold mt-5 leading-tight">{finished.pct === 100 ? 'Ni vyiza cane!' : 'Lesson complete'}</h2>
+        <p className="text-muted mt-2">{finished.pct === 100 ? 'Perfect run. ' : ''}You earned {finished.gained} XP, and {lesson.teach.length} words were added to your flashcards.</p>
+        <div className="mt-6 grid grid-cols-2 gap-3 max-w-xs mx-auto">
+          <div className="rounded-2xl bg-soft p-4"><p className="text-3xl font-bold text-leaf">{finished.pct}%</p><p className="text-[13px] text-muted">accuracy</p></div>
+          <div className="rounded-2xl bg-soft p-4"><p className="text-3xl font-bold text-flag">+{finished.gained}</p><p className="text-[13px] text-muted">XP</p></div>
+        </div>
+        <Btn className="mt-8" onClick={close}>Back to the path</Btn>
+      </div>
+    );
+  }
+
+  const pct = Math.round(pos / total * 100);
+  let body = null, canCheck = false, isEx = step.kind === 'ex';
+
+  if (step.kind === 'teach') {
+    const v = VOCAB_BY_ID[step.id];
+    body = (
+      <div className="pop">
+        <p className="text-[13px] font-semibold text-flag">New word</p>
+        <div className="mt-2 flex items-start gap-3 flex-wrap">
+          <h2 className="text-[34px] sm:text-[42px] font-bold leading-[1.05]">{breakdown && v.p && !v.rn.includes(' ') ? <Morphs parts={parseParts(v.p)} big /> : v.rn}</h2>
+          <SpeakBtn text={v.rn} audio={v.audio} toast={toast} />
+        </div>
+        {breakdown && v.p && v.rn.includes(' ') && <div className="mt-3"><Morphs parts={parseParts(v.p)} /></div>}
+        <p className="text-xl mt-3">{v.en}</p>
+        <div className="mt-3 flex flex-wrap gap-2 items-center"><ClassBadge cls={v.cls} /><span className="text-[15px] text-muted">Say it: <b className="text-ink font-medium">{v.syl}</b></span></div>
+        {v.ex && <div className="mt-6 rounded-2xl bg-soft p-4"><div className="flex gap-3 items-start"><SpeakBtn text={v.ex[0]} toast={toast} /><div><KText text={v.ex[0]} breakdown={breakdown} className="text-lg font-medium" /><p className="text-muted">{v.ex[1]}</p></div></div></div>}
+        {v.note && <p className="mt-4 flex gap-2 text-[15px]"><Info size={18} className="shrink-0 mt-1 text-leaf" />{v.note}</p>}
+      </div>
+    );
+  } else if (step.kind === 'grammar') {
+    const g = lesson.grammar;
+    body = (
+      <div className="pop">
+        <p className="text-[13px] font-semibold text-flag">How it works</p>
+        <h2 className="text-[28px] sm:text-[34px] font-bold leading-[1.1] mt-1">{g.title}</h2>
+        <div className="mt-4 grid gap-3 max-w-[68ch]">{g.body.map((b, i) => <p key={i}>{b}</p>)}</div>
+        {g.table && <div className="scroll mt-5"><table className="w-full text-left border-collapse"><thead><tr>{g.table.head.map((h, i) => <th key={i} className="border-b-2 border-line py-2 pr-4 text-[15px] text-muted font-medium">{h}</th>)}</tr></thead><tbody>{g.table.rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className={`border-b border-line py-2 pr-4 ${j ? 'font-semibold' : 'text-muted'}`}>{c}</td>)}</tr>)}</tbody></table></div>}
+        <div className="mt-5 grid gap-2">{g.examples.map(([rn, en], i) => <div key={i} className="rounded-2xl bg-soft p-3 flex gap-3 items-start"><SpeakBtn text={rn} toast={toast} /><div><KText text={rn} breakdown={breakdown} className="font-semibold text-lg" /><p className="text-muted">{en}</p></div></div>)}</div>
+      </div>
+    );
+  } else {
+    const ex = step.ex;
+    if (ex.type === 'choose' || ex.type === 'fill') {
+      canCheck = picked !== null;
+      const shown = ex.type === 'fill' && picked !== null ? ex.sentence.replace('___', ex.options[picked]) : ex.sentence;
+      body = (
+        <div className="pop">
+          <p className="text-[13px] font-semibold text-flag">{ex.type === 'fill' ? 'Fill the gap' : 'Choose'}</p>
+          <h2 className="text-2xl sm:text-[28px] font-bold leading-tight mt-1">{ex.prompt}</h2>
+          {ex.rn && <div className="mt-3 flex items-center gap-3"><SpeakBtn text={ex.rn} toast={toast} /><KText text={ex.rn} breakdown={breakdown} className="text-xl font-semibold" /></div>}
+          {ex.type === 'fill' && <div className="mt-4 rounded-2xl bg-soft p-4"><p className="text-2xl font-semibold">{shown.split('___').map((s, i, arr) => <React.Fragment key={i}>{s}{i < arr.length - 1 && <span className="inline-block min-w-[4ch] border-b-4 border-flag mx-1">&nbsp;</span>}</React.Fragment>)}</p><p className="text-muted mt-1">{ex.en}</p></div>}
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            {ex.options.map((o, i) => (
+              <button key={i} type="button" disabled={!!result} onClick={() => setPicked(i)}
+                className={`min-h-[56px] rounded-2xl border-2 border-b-4 px-4 py-2 text-left text-lg font-medium ${picked === i ? 'border-[var(--green)] bg-greensoft' : 'border-line bg-card hover:bg-soft'} ${result && i === ex.answer ? '!border-[var(--green)]' : ''}`}>{o}</button>
+            ))}
+          </div>
+        </div>
+      );
+    } else {
+      canCheck = built.length > 0;
+      body = (
+        <div className="pop">
+          <p className="text-[13px] font-semibold text-flag">Build it</p>
+          <h2 className="text-2xl sm:text-[28px] font-bold leading-tight mt-1">{ex.prompt}</h2>
+          <div className="mt-5 min-h-[72px] rounded-2xl border-2 border-dashed border-line p-3 flex flex-wrap gap-2 items-center" aria-label="Your answer">
+            {built.length === 0 && <span className="text-muted">Tap the pieces in order</span>}
+            {built.map((ti, i) => <button key={i} type="button" disabled={!!result} onClick={() => setBuilt(b => b.filter((_, j) => j !== i))} className="min-h-[44px] rounded-xl bg-fill text-white px-4 text-lg font-semibold">{shuffledTiles[ti]}</button>)}
+            {built.length > 0 && <span className="ml-auto text-xl font-bold">= {built.map(i => shuffledTiles[i]).join('')}</span>}
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {shuffledTiles.map((t, i) => <button key={i} type="button" disabled={built.includes(i) || !!result} onClick={() => setBuilt(b => [...b, i])} className="min-h-[44px] rounded-xl border-2 border-b-4 border-line bg-card px-4 text-lg font-semibold disabled:opacity-30">{t}</button>)}
+          </div>
+        </div>
+      );
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl px-4 sm:px-6 py-5 flex flex-col min-h-[calc(100%-1px)]">
+      <div className="flex items-center gap-3">
+        <button type="button" onClick={close} aria-label="Leave lesson" className="h-11 w-11 grid place-items-center rounded-full hover:bg-soft"><X size={22} /></button>
+        <div className="flex-1 h-4 rounded-full bg-soft overflow-hidden"><div className="h-full bg-fill rounded-full transition-all" style={{ width: `${pct}%` }} /></div>
+        <span className="text-[13px] text-muted">{pos + 1}/{total}</span>
+      </div>
+      <div className="flex-1 py-8">{body}</div>
+      <div className={`sticky bottom-0 -mx-4 sm:-mx-6 px-4 sm:px-6 py-4 border-t-2 ${result ? (result.ok ? 'bg-greensoft border-[var(--green)]' : 'bg-redsoft border-[var(--red)]') : 'bg-bg border-line'}`}>
+        {result && <div className="mb-3 flex gap-2 items-start"><span className={`grid place-items-center h-8 w-8 rounded-full text-white shrink-0 ${result.ok ? 'bg-fill' : 'bg-flag'}`}>{result.ok ? <Check size={18} /> : <X size={18} />}</span><div><p className={`font-bold ${result.ok ? 'text-leaf' : 'text-flag'}`}>{result.ok ? 'Ni vyo! Correct.' : 'Not quite.'}</p><p className="text-[15px]">{result.msg}</p></div></div>}
+        <div className="flex justify-end gap-3">
+          {isEx && !result && <Btn onClick={check} disabled={!canCheck}>Check</Btn>}
+          {(!isEx || result) && <Btn kind={result && !result.ok ? 'danger' : 'primary'} onClick={next}>{pos + 1 >= queue.length ? 'Finish' : 'Continue'} <ChevronRight size={18} /></Btn>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* =====================================================================
+   TAB 2: MORPHEME BUILDER
+   ===================================================================== */
+function Slot({ title, kind, items, value, onPick, render, isDisabled }) {
+  return (
+    <div>
+      <p className={`text-[15px] font-semibold m-${kind}`}>{title}</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {items.map(it => {
+          const dis = isDisabled && isDisabled(it);
+          const on = value === it.id;
+          return (
+            <button key={it.id || 'none'} type="button" disabled={dis} onClick={() => onPick(it.id)} aria-pressed={on}
+              className={`min-h-[44px] rounded-xl border-2 px-3 text-left leading-tight ${on ? `bd-${kind} bg-soft` : 'border-line bg-card hover:bg-soft'} disabled:opacity-30 disabled:cursor-not-allowed`}>
+              {render(it, on)}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function BuilderTab({ toast, progress, setProgress }) {
+  const [s, setS] = useState('n'), [t, setT] = useState('ra'), [o, setO] = useState('ku'), [r, setR] = useState('kund');
+  const [seen, setSeen] = useState({});
+  const res = buildVerb(s, t, o, r);
+  const root = ROOTS.find(x => x.id === r);
+  const pickRoot = id => { setR(id); if (!ROOTS.find(x => x.id === id).trans) setO(''); };
+  useEffect(() => {
+    if (res.error) return;
+    const key = res.word;
+    if (seen[key]) return;
+    const n = Object.keys(seen).length + 1;
+    setSeen(x => ({ ...x, [key]: true }));
+    if (n % 5 === 0) { setProgress(p => addXp(p, 2)); toast('5 new verbs built: +2 XP'); }
+  }, [s, t, o, r]);
+  const presets = [['n', 'ra', 'ku', 'kund', 'I love you'], ['a', 'ra', 'n', 'kund', 'He / she loves me'], ['tu', '0', '', 'kor', 'Dahl\'s law: du-'], ['n', 'zo', '', 'gend', 'I will go'], ['n', 'ra', 'ku', 'bon', 'I see you']];
+  return (
+    <div className="mx-auto max-w-5xl px-4 sm:px-6 py-8">
+      <h1 className="text-[32px] sm:text-[40px] font-bold leading-[1.05]">Morpheme builder</h1>
+      <p className="text-muted mt-2 max-w-[62ch]">Pick one piece from each slot. The verb assembles itself, sound changes included, and every rule that fired is explained.</p>
+
+      <section className="mt-6 rounded-3xl bg-leafdeep text-white p-5 sm:p-8" aria-live="polite">
+        {res.error ? <p className="text-lg">{res.error}</p> : (
+          <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_auto] items-end">
+            <div>
+              <div className="rounded-2xl bg-white p-4 sm:p-5 inline-block max-w-full" style={{ colorScheme: 'light' }}><Morphs parts={res.parts} big /></div>
+              <p className="text-2xl sm:text-3xl font-bold mt-4 break-words">{res.word}</p>
+              <p className="text-xl text-white/90">{res.en}</p>
+            </div>
+            <button type="button" onClick={() => speak(res.word, null, () => toast('No speech voice is available in this browser.'))} className="min-h-[44px] rounded-2xl bg-white/15 hover:bg-white/25 px-4 inline-flex items-center gap-2 font-semibold"><Volume2 size={20} />Listen</button>
+          </div>
+        )}
+        {!res.error && res.rules.length > 0 && <ul className="mt-5 grid gap-1.5 text-[15px] text-white/90">{res.rules.map((x, i) => <li key={i} className="flex gap-2"><Sparkles size={16} className="mt-1 shrink-0" />{x}</li>)}</ul>}
+      </section>
+
+      <div className="mt-4 flex flex-wrap gap-2 items-center"><span className="text-[15px] text-muted">Try:</span>{presets.map(([a, b, c, d, label]) => <button key={label} type="button" onClick={() => { setS(a); setT(b); setO(c); setR(d); }} className="min-h-[44px] rounded-full border border-line px-3 text-[15px] hover:bg-soft">{label}</button>)}</div>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <Slot title="1 · Subject prefix" kind="s" items={SUBJECTS} value={s} onPick={setS} render={it => <><b>{it.rn}-</b> <span className="text-muted text-[15px]">{it.en}</span></>} />
+        <Slot title="2 · Tense marker" kind="t" items={TENSES} value={t} onPick={setT} render={it => <><b>{it.rn ? `-${it.rn}-` : 'Ø'}</b> <span className="text-muted text-[15px]">{it.label.replace(/ -\w+-/, '')}</span></>} />
+        <Slot title="3 · Object marker (optional)" kind="o" items={OBJECTS} value={o} onPick={setO} isDisabled={it => it.id && !root.trans} render={it => <>{it.id ? <><b>-{it.rn}-</b> <span className="text-muted text-[15px]">{it.en}</span></> : <span className="text-muted">none</span>}</>} />
+        <Slot title="4 · Verb root" kind="r" items={ROOTS} value={r} onPick={pickRoot} render={it => <><b>-{it.id}-</b> <span className="text-muted text-[15px]">{it.en}</span></>} />
+      </div>
+      <p className="mt-6 text-[15px] text-muted">The final vowel <b className="m-f">-a</b> closes every form here. Roots marked with an object slot (love, see, help, visit) are transitive; the others take no object marker.</p>
+      <div className="mt-4"><Legend /></div>
+    </div>
+  );
+}
+
+/* =====================================================================
+   TAB 3: FLASHCARDS (SRS)
+   ===================================================================== */
+function FlashTab({ progress, setProgress, toast, breakdown, goPath }) {
+  const [dir, setDir] = useState('rn');
+  const [flipped, setFlipped] = useState(false);
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 15000); return () => clearInterval(id); }, []);
+  const ids = Object.keys(progress.srs).filter(id => VOCAB_BY_ID[id]);
+  const due = ids.filter(id => progress.srs[id].due <= now).sort((a, b) => progress.srs[a].due - progress.srs[b].due);
+  const nextDue = ids.length ? Math.min(...ids.map(id => progress.srs[id].due)) : null;
+  const learned = ids.filter(id => progress.srs[id].ivl >= 21).length;
+  const id = due[0];
+  const v = id && VOCAB_BY_ID[id];
+  const card = id && progress.srs[id];
+
+  const grade = g => {
+    setProgress(p => addXp({ ...p, srs: { ...p.srs, [id]: schedule(p.srs[id], g) } }, 1));
+    setFlipped(false); setNow(Date.now());
+  };
+  const unlockAll = () => { setProgress(p => unlockCards(p, VOCAB.map(x => x.id))); toast(`All ${VOCAB.length} cards added to your deck`); };
+
+  const stats = (
+    <div className="grid grid-cols-3 gap-3">
+      {[['Due now', due.length, 'text-flag'], ['In deck', ids.length, 'text-ink'], ['Mature', learned, 'text-leaf']].map(([l, n, c]) => <div key={l} className="rounded-2xl bg-soft p-3"><p className={`text-3xl font-bold ${c}`}>{n}</p><p className="text-[13px] text-muted">{l}</p></div>)}
+    </div>
+  );
+
+  if (!ids.length) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-14 text-center">
+        <span className="mx-auto grid place-items-center h-24 w-24 rounded-full bg-greensoft text-leaf"><Layers size={44} /></span>
+        <h1 className="text-[32px] font-bold mt-5 leading-tight">Your deck fills as you learn</h1>
+        <p className="text-muted mt-2">Each finished lesson or dialogue adds its words here, scheduled for review at growing intervals.</p>
+        <div className="mt-6 flex flex-wrap gap-3 justify-center"><Btn onClick={goPath}>Start lesson 1</Btn><Btn kind="outline" onClick={unlockAll}>Add every card now</Btn></div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-5xl px-4 sm:px-6 py-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div>
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <h1 className="text-[32px] sm:text-[40px] font-bold leading-[1.05]">Smart flashcards</h1>
+          <div className="inline-flex rounded-xl bg-soft p-1" role="group" aria-label="Card direction">
+            {[['rn', 'Kirundi → English'], ['en', 'English → Kirundi']].map(([k, l]) => <button key={k} type="button" aria-pressed={dir === k} onClick={() => { setDir(k); setFlipped(false); }} className={`min-h-[40px] rounded-lg px-3 text-[15px] font-medium ${dir === k ? 'bg-card shadow' : ''}`}>{l}</button>)}
+          </div>
+        </div>
+        {v ? (
+          <div className="mt-6">
+            <div className="rounded-3xl border-2 border-b-[6px] border-line bg-card p-6 sm:p-8 min-h-[300px] flex flex-col">
+              <div className="flex items-center justify-between gap-2 flex-wrap"><ClassBadge cls={v.cls} /><span className="text-[13px] text-muted">{card.reps === 0 ? 'New card' : `Interval ${ivlLabel(card.ivl)}`}</span></div>
+              <div className="flex-1 grid place-items-center text-center py-6">
+                <div>
+                  {dir === 'rn' || flipped ? (
+                    <div className="flex items-center gap-3 justify-center flex-wrap">
+                      <p className="text-[36px] sm:text-[44px] font-bold leading-[1.05]">{breakdown && v.p && !v.rn.includes(' ') ? <Morphs parts={parseParts(v.p)} big /> : v.rn}</p>
+                      <SpeakBtn text={v.rn} audio={v.audio} toast={toast} />
+                    </div>
+                  ) : <p className="text-[30px] sm:text-[36px] font-bold leading-tight">{v.en}</p>}
+                  {(dir === 'rn' || flipped) && <p className="text-muted mt-1">{v.syl}</p>}
+                  {flipped && dir === 'rn' && <p className="text-2xl mt-4 font-medium">{v.en}</p>}
+                  {flipped && v.ex && <div className="mt-5 rounded-2xl bg-soft p-4 text-left inline-block"><KText text={v.ex[0]} breakdown={breakdown} className="font-semibold text-lg" /><p className="text-muted">{v.ex[1]}</p></div>}
+                  {flipped && v.note && <p className="mt-3 text-[15px] text-muted max-w-[52ch] mx-auto">{v.note}</p>}
+                </div>
+              </div>
+              {!flipped ? <Btn className="w-full" onClick={() => setFlipped(true)}>Show answer</Btn> : (
+                <div className="grid grid-cols-3 gap-3">
+                  {[['again', 'Again', 'danger'], ['good', 'Good', 'outline'], ['easy', 'Easy', 'primary']].map(([g, l, k]) => <Btn key={g} kind={k} className="flex-col !gap-0 py-2" onClick={() => grade(g)}><span>{l}</span><span className="text-[13px] font-normal opacity-85">{ivlLabel(schedule(card, g).ivl)}</span></Btn>)}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="mt-6 rounded-3xl bg-greensoft p-8 text-center">
+            <Check size={40} className="mx-auto text-leaf" />
+            <h2 className="text-2xl font-bold mt-3">All caught up</h2>
+            <p className="text-muted mt-1">Next card is due {nextDue ? new Date(nextDue).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : 'soon'}.</p>
+          </div>
+        )}
+      </div>
+      <aside className="grid gap-4 content-start">
+        {stats}
+        <div className="rounded-2xl border border-line p-4 text-[15px]">
+          <p className="font-semibold">How the schedule works</p>
+          <p className="text-muted mt-1">Again brings a card back in a minute. Good and Easy push it further out each time (1 day, 3 days, then multiplied by the card's ease). Each review earns 1 XP.</p>
+        </div>
+        {ids.length < VOCAB.length && <Btn kind="outline" onClick={unlockAll}><Repeat size={18} />Add all {VOCAB.length} cards</Btn>}
+      </aside>
+    </div>
+  );
+}
+
+/* =====================================================================
+   TAB 4: DIALOGUES
+   ===================================================================== */
+function DialogueTab({ progress, setProgress, toast, breakdown }) {
+  const [openId, setOpenId] = useState(null);
+  if (!openId) {
+    return (
+      <div className="mx-auto max-w-5xl px-4 sm:px-6 py-8">
+        <h1 className="text-[32px] sm:text-[40px] font-bold leading-[1.05]">Dialogue practice</h1>
+        <p className="text-muted mt-2 max-w-[62ch]">Short scenes from everyday Burundi. Fill in your lines; a wrong choice tells you exactly which agreement or form went astray.</p>
+        <div className="mt-6 grid gap-4 md:grid-cols-3">
+          {DIALOGUES.map(d => {
+            const done = progress.dialogues[d.id];
+            return (
+              <button key={d.id} type="button" onClick={() => setOpenId(d.id)} className="text-left rounded-3xl border-2 border-b-[6px] border-line bg-card p-5 hover:bg-soft">
+                <span className={`grid place-items-center h-12 w-12 rounded-2xl ${done ? 'bg-fill text-white' : 'bg-redsoft text-flag'}`}>{done ? <Check size={22} /> : <MessageCircle size={22} />}</span>
+                <h2 className="text-xl font-bold mt-3 leading-tight">{d.title}</h2>
+                <p className="text-muted text-[15px] mt-1">{d.place}</p>
+                <p className="text-[13px] mt-3 font-medium text-leaf">{done ? `Completed · ${done.best}% first try` : `${d.lines.filter(l => l.who === 'you').length} lines to complete`}</p>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+  return <DialoguePlayer d={DIALOGUES.find(x => x.id === openId)} close={() => setOpenId(null)} setProgress={setProgress} toast={toast} breakdown={breakdown} />;
+}
+
+function DialoguePlayer({ d, close, setProgress, toast, breakdown }) {
+  const [shown, setShown] = useState(() => { let i = 0; while (i < d.lines.length && d.lines[i].who !== 'you') i++; return i; });
+  const [fb, setFb] = useState(null);
+  const [wrong, setWrong] = useState({});
+  const [done, setDone] = useState(false);
+  const endRef = useRef(null);
+  useEffect(() => { endRef.current && endRef.current.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [shown, fb]);
+  const yourLines = d.lines.filter(l => l.who === 'you').length;
+
+  const answer = opt => {
+    const line = d.lines[shown];
+    if (opt === line.answer) {
+      setFb({ ok: true, msg: 'Ni vyo!' });
+      let i = shown + 1; while (i < d.lines.length && d.lines[i].who !== 'you') i++;
+      setShown(i);
+      if (i >= d.lines.length) {
+        const firstTry = Math.round((yourLines - Object.keys(wrong).length) / yourLines * 100);
+        setDone(true);
+        setProgress(p => { let q = addXp(p, 15); const prev = q.dialogues[d.id]; q = { ...q, dialogues: { ...q.dialogues, [d.id]: { best: Math.max(firstTry, prev ? prev.best : 0), at: Date.now() } } }; return unlockCards(q, d.vocab); });
+      }
+    } else {
+      setWrong(w => ({ ...w, [shown]: true }));
+      setFb({ ok: false, msg: (line.feedback && line.feedback[opt]) || 'Not quite. Try another option.' });
+    }
+  };
+  const visible = d.lines.slice(0, Math.min(shown + 1, d.lines.length));
+  const current = d.lines[shown];
+
+  return (
+    <div className="mx-auto max-w-3xl px-4 sm:px-6 py-6">
+      <button type="button" onClick={close} className="min-h-[44px] inline-flex items-center gap-2 text-muted hover:text-ink"><ArrowLeft size={18} />All dialogues</button>
+      <h1 className="text-[30px] sm:text-[38px] font-bold leading-[1.05] mt-2">{d.title}</h1>
+      <p className="text-muted">{d.place}</p>
+      <div className="mt-4 rounded-2xl bg-soft p-4 text-[15px] flex gap-2"><Info size={18} className="text-leaf shrink-0 mt-1" /><p><b>Culture note.</b> {d.culture}</p></div>
+
+      <div className="mt-6 grid gap-3">
+        {visible.map((l, i) => {
+          const isYou = l.who === 'you', pending = i === shown && !done;
+          const text = isYou && !pending ? l.rn.replace('___', l.answer) : l.rn;
+          return (
+            <div key={i} className={`flex ${isYou ? 'justify-end' : 'justify-start'} pop`}>
+              <div className={`max-w-[85%] rounded-3xl px-4 py-3 ${isYou ? 'bg-fill text-white rounded-br-md' : 'bg-card border-2 border-line rounded-bl-md'}`}>
+                <p className={`text-[13px] ${isYou ? 'text-white/80' : 'text-muted'}`}>{isYou ? 'You' : d.them}</p>
+                <div className="flex items-start gap-2">
+                  <div className="text-lg font-semibold">{pending ? text.split('___').map((s, j, arr) => <React.Fragment key={j}>{s}{j < arr.length - 1 && <span className="inline-block min-w-[5ch] border-b-4 border-white/80 mx-1">&nbsp;</span>}</React.Fragment>) : <KText text={text} breakdown={breakdown} />}</div>
+                  {!pending && !isYou && <button type="button" aria-label="Listen" onClick={() => speak(text, null, () => toast('No speech voice is available in this browser.'))} className="h-9 w-9 grid place-items-center rounded-full hover:bg-soft shrink-0 text-leaf"><Volume2 size={18} /></button>}
+                </div>
+                <p className={`text-[15px] ${isYou ? 'text-white/85' : 'text-muted'}`}>{l.en}</p>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {!done && current && (
+        <div className="mt-5 rounded-3xl border-2 border-line p-4">
+          <p className="font-semibold">Your reply</p>
+          <div className="mt-3 flex flex-wrap gap-2">{current.options.map(o => <button key={o} type="button" onClick={() => answer(o)} className="min-h-[48px] rounded-2xl border-2 border-b-4 border-line bg-card px-4 text-lg font-semibold hover:bg-soft">{o}</button>)}</div>
+          {fb && !fb.ok && <div className="mt-3 rounded-2xl bg-redsoft p-3 flex gap-2"><X size={18} className="text-flag shrink-0 mt-1" /><p className="text-[15px]"><b className="text-flag">Grammar check.</b> {fb.msg}</p></div>}
+        </div>
+      )}
+      {done && (
+        <div className="mt-6 rounded-3xl bg-greensoft p-6 text-center pop">
+          <Trophy size={36} className="mx-auto text-leaf" />
+          <h2 className="text-2xl font-bold mt-2">Scene complete: +15 XP</h2>
+          <p className="text-muted">{d.vocab.length} words from this scene are now in your flashcards.</p>
+          <div className="mt-4 flex gap-3 justify-center flex-wrap"><Btn kind="outline" onClick={() => { setShown(d.lines.findIndex(l => l.who === 'you')); setDone(false); setFb(null); setWrong({}); }}><RotateCcw size={18} />Play again</Btn><Btn onClick={close}>More dialogues</Btn></div>
+        </div>
+      )}
+      <div ref={endRef} />
+    </div>
+  );
+}
+
+/* =====================================================================
+   EXPORT / IMPORT
+   ===================================================================== */
+function DataPanel({ progress, setProgress, close, toast }) {
+  const json = JSON.stringify(progress, null, 2);
+  const [paste, setPaste] = useState('');
+  const [msg, setMsg] = useState(null);
+  const [downloads, setDownloads] = useState(null);
+  useEffect(() => { let live = true; window.claude?.use?.('downloads').then(d => { if (live) setDownloads(d); }).catch(() => { }); return () => { live = false; }; }, []);
+  const doImport = text => {
+    try {
+      const p = JSON.parse(text);
+      if (!p || p.app !== 'kirundi') throw new Error('This file is not a Kirundi progress export.');
+      setProgress(normalize(p)); setMsg({ ok: true, t: `Imported: ${p.xp} XP, ${Object.keys(p.lessons || {}).length} lessons, ${Object.keys(p.srs || {}).length} cards.` }); setPaste('');
+    } catch (e) { setMsg({ ok: false, t: e.message.startsWith('This') ? e.message : 'That text is not valid JSON.' }); }
+  };
+  const copy = async () => { try { await navigator.clipboard.writeText(json); toast('Progress copied to clipboard'); } catch (e) { toast('Copy was blocked. Select the text and copy it by hand.'); } };
+  const download = async () => { try { await downloads.save({ filename: `kirundi-progress-${localDay()}.json`, data: json }); } catch (e) { toast('Download was cancelled.'); } };
+  const file = e => { const f = e.target.files && e.target.files[0]; if (!f) return; f.text().then(doImport); e.target.value = ''; };
+  return (
+    <div className="fixed inset-0 z-50 bg-black/50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-labelledby="dp-title" onClick={e => e.target === e.currentTarget && close()}>
+      <div className="w-full max-w-2xl max-h-[92vh] overflow-auto rounded-3xl bg-card p-5 sm:p-6">
+        <div className="flex items-center justify-between"><h2 id="dp-title" className="text-2xl font-bold">Your progress data</h2><button type="button" onClick={close} aria-label="Close" className="h-11 w-11 grid place-items-center rounded-full hover:bg-soft"><X size={22} /></button></div>
+        <p className="text-[15px] text-muted mt-1">{storage.ok ? 'Progress saves automatically in this browser. Export a copy now and then so you can move it to another device or the future app.' : 'This browser is blocking storage, so progress only lasts while the page is open. Export before you leave.'}</p>
+        <h3 className="font-semibold mt-5">Export</h3>
+        <textarea id="export-json" readOnly value={json} className="mt-2 w-full h-36 rounded-2xl border-2 border-line bg-soft p-3 font-mono text-[13px]" />
+        <div className="mt-2 flex flex-wrap gap-2"><Btn onClick={copy}><Copy size={18} />Copy JSON</Btn>{downloads && <Btn kind="outline" onClick={download}><Download size={18} />Download .json</Btn>}</div>
+        <h3 className="font-semibold mt-6">Import</h3>
+        <p className="text-[15px] text-muted">Replaces your current progress with the imported file.</p>
+        <textarea id="import-json" value={paste} onChange={e => setPaste(e.target.value)} placeholder="Paste exported JSON here" className="mt-2 w-full h-28 rounded-2xl border-2 border-line bg-card p-3 font-mono text-[16px]" />
+        <div className="mt-2 flex flex-wrap gap-2 items-center">
+          <Btn onClick={() => doImport(paste)} disabled={!paste.trim()}><Upload size={18} />Import pasted JSON</Btn>
+          <label className="min-h-[44px] rounded-2xl px-5 font-semibold inline-flex items-center gap-2 border-2 border-line cursor-pointer hover:bg-soft"><Upload size={18} />Choose a file<input id="import-file" type="file" accept=".json,application/json" className="sr-only" onChange={file} /></label>
+        </div>
+        {msg && <p className={`mt-3 font-medium ${msg.ok ? 'text-leaf' : 'text-flag'}`}>{msg.t}</p>}
+      </div>
+    </div>
+  );
+}
+
+/* =====================================================================
+   APP SHELL
+   ===================================================================== */
+const TABS = [
+  { id: 'path', label: 'Guided path', short: 'Path', icon: BookOpen },
+  { id: 'builder', label: 'Morpheme builder', short: 'Builder', icon: Puzzle },
+  { id: 'cards', label: 'Flashcards', short: 'Cards', icon: Layers },
+  { id: 'dialogue', label: 'Dialogues', short: 'Dialogues', icon: MessageCircle }
+];
+
+function App({ boot }) {
+  const [progress, setProgressRaw] = useState(() => normalize(storage.load() || boot.progress));
+  const [tab, setTab] = useState(() => { const h = location.hash.slice(1); return TABS.some(t => t.id === h) ? h : (boot.tab || 'path'); });
+  const [lesson, setLesson] = useState(boot.lesson || null);
+  const [breakdown, setBreakdown] = useState(boot.breakdown ?? true);
+  const [panel, setPanel] = useState(false);
+  const [toastMsg, setToastMsg] = useState(null);
+  const toastTimer = useRef(null);
+  const toast = useCallback(m => { setToastMsg(m); clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToastMsg(null), 3200); }, []);
+  const setProgress = useCallback(f => setProgressRaw(p => typeof f === 'function' ? f(p) : f), []);
+
+  useEffect(() => { storage.save(progress); }, [progress]);
+  const stateRef = useRef();
+  stateRef.current = { progress, tab, breakdown };
+  useEffect(() => { window.claude?.hot?.snapshot?.(() => stateRef.current); }, []);
+  useEffect(() => { const f = () => { const h = location.hash.slice(1); if (TABS.some(t => t.id === h)) { setTab(h); setLesson(null); } }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  useEffect(() => { if (window.speechSynthesis) speechSynthesis.getVoices(); }, []);
+
+  const go = id => { setTab(id); setLesson(null); try { history.replaceState(null, '', '#' + id); } catch (e) { } window.scrollTo(0, 0); };
+  const dueCount = Object.values(progress.srs).filter(c => c.due <= Date.now()).length;
+
+  return (
+    <div className="min-h-full flex flex-col">
+      <header className="sticky top-0 z-40 bg-bg border-b border-line">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6 flex items-center gap-2 sm:gap-3 min-h-[60px] py-1">
+          <button type="button" onClick={() => go('path')} className="flex items-center gap-2 font-bold text-xl mr-auto min-h-[44px]">
+            <svg viewBox="0 0 30 20" className="h-6 w-9 rounded-[4px]" aria-hidden="true"><rect width="30" height="20" fill="#1eb53a" /><path d="M0 0 30 20M30 0 0 20" stroke="#fff" strokeWidth="4" /><path d="M0 0 15 10 0 20ZM30 0 15 10 30 20Z" fill="#1eb53a" /><path d="M0 0 15 10 30 0ZM0 20 15 10 30 20Z" fill="#ce1126" /><path d="M0 0 30 20M30 0 0 20" stroke="#fff" strokeWidth="3" /><circle cx="15" cy="10" r="5" fill="#fff" /></svg>
+            Kirundi
+          </button>
+          <span className="inline-flex items-center gap-1 font-semibold text-flag" title="Day streak"><Flame size={20} />{progress.streak}</span>
+          <span className="inline-flex items-center gap-1 font-semibold text-leaf" title="Total XP"><Zap size={20} />{progress.xp}</span>
+          <label className="inline-flex items-center gap-2 text-[15px] cursor-pointer min-h-[44px]">
+            <input id="breakdown-toggle" type="checkbox" checked={breakdown} onChange={e => setBreakdown(e.target.checked)} className="h-5 w-5 accent-[var(--green)]" /><span className="hidden min-[400px]:inline">Breakdown</span><span className="min-[400px]:hidden" aria-hidden="true">Parts</span>
+          </label>
+          <button type="button" onClick={() => setPanel(true)} aria-label="Save or load progress" className="min-h-[44px] min-w-[44px] rounded-xl px-2.5 sm:px-3 inline-flex items-center justify-center gap-1.5 text-[15px] hover:bg-soft border border-line"><Save size={18} /><span className="hidden sm:inline">Save / load</span></button>
+        </div>
+        {!lesson && (
+          <nav className="mx-auto max-w-5xl px-2 sm:px-4 flex scroll" aria-label="Sections">
+            {TABS.map(t => {
+              const I = t.icon, on = tab === t.id;
+              return (
+                <button key={t.id} type="button" onClick={() => go(t.id)} aria-current={on ? 'page' : undefined}
+                  className={`flex-1 min-h-[52px] px-1 sm:px-3 inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 border-b-4 font-medium whitespace-nowrap text-[13px] sm:text-base ${on ? 'border-[var(--green)] text-leaf' : 'border-transparent text-muted hover:text-ink'}`}>
+                  <I size={19} /><span className="hidden sm:inline">{t.label}</span><span className="sm:hidden">{t.short}</span>
+                  {t.id === 'cards' && dueCount > 0 && <span className="hidden sm:inline rounded-full bg-flag text-white text-[13px] px-2 leading-5">{dueCount}</span>}
+                </button>
+              );
+            })}
+          </nav>
+        )}
+      </header>
+
+      <main className="flex-1">
+        {lesson ? <LessonPlayer key={lesson} lessonId={lesson} progress={progress} setProgress={setProgress} close={() => setLesson(null)} breakdown={breakdown} toast={toast} />
+          : tab === 'path' ? <PathTab progress={progress} openLesson={setLesson} breakdown={breakdown} />
+            : tab === 'builder' ? <BuilderTab toast={toast} progress={progress} setProgress={setProgress} />
+              : tab === 'cards' ? <FlashTab progress={progress} setProgress={setProgress} toast={toast} breakdown={breakdown} goPath={() => go('path')} />
+                : <DialogueTab progress={progress} setProgress={setProgress} toast={toast} breakdown={breakdown} />}
+      </main>
+
+      {!lesson && <footer className="border-t border-line"><div className="mx-auto max-w-5xl px-4 sm:px-6 py-5 text-[13px] text-muted grid gap-1"><p>Standard Burundian Kirundi; Kinyarwanda differences are noted where they come up. Tone is not marked yet: tone fields in the data stay empty until checked by a native speaker, and audio uses your browser's voice until native recordings are added.</p><p>{storage.ok ? 'Progress is saved in this browser.' : 'Storage is blocked here: use Save / load to keep your progress.'}</p></div></footer>}
+
+      {panel && <DataPanel progress={progress} setProgress={setProgress} close={() => setPanel(false)} toast={toast} />}
+      {toastMsg && <div role="status" className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 rounded-2xl bg-ink text-bg px-4 py-3 font-medium shadow-lg max-w-[90vw]">{toastMsg}</div>}
+    </div>
+  );
+}
+
+const start = data => ReactDOM.createRoot(document.getElementById('root')).render(<App boot={data || {}} />);
+const hot = window.claude && window.claude.hot;
+hot && hot.ready ? hot.ready(start) : start(hot && hot.data ? hot.data : {});
+
+// Exposed for quick checks in the console
+window.__kirundi = { buildVerb, schedule, addXp, VOCAB, UNITS, DIALOGUES };
+}
+</script>
+</body>
+</html>
