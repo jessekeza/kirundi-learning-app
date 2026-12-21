@@ -56,7 +56,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 {
 const { useState, useEffect, useMemo, useRef, useCallback } = React;
 const { Flame, Zap, BookOpen, Puzzle, Layers, MessageCircle, Volume2, Check, X, ChevronRight, Lock, Star,
-  Download, Upload, Copy, RotateCcw, Sparkles, Trophy, Info, ArrowLeft, Save, Repeat } = LucideReact;
+  Download, Upload, Copy, RotateCcw, Sparkles, Trophy, Info, ArrowLeft, Save, Repeat,
+  MessageSquareText, ExternalLink, Mail, Mic } = LucideReact;
 
 /* =====================================================================
    CURRICULUM DATA
@@ -1178,6 +1179,140 @@ function DialoguePlayer({ d, close, setProgress, toast, breakdown }) {
 }
 
 /* =====================================================================
+   TAB 5: FEEDBACK
+   The site has no server, so feedback is not stored here. The form turns
+   what the person wrote into a pre-filled GitHub issue (a link that opens
+   GitHub's "new issue" page with the title and text already typed in).
+   They can also copy the text, or email it if FEEDBACK.email is set.
+   ===================================================================== */
+const FEEDBACK = {
+  repo: 'jessekeza/kirundi-learning-app',
+  email: '' // optional: put an address here to show an "Email it" button
+};
+const FB_KINDS = [
+  { id: 'general', label: 'General feedback or an idea', tag: 'Feedback' },
+  { id: 'pron', label: 'A word sounds wrong', tag: 'Pronunciation' },
+  { id: 'spell', label: 'A word is spelt wrong', tag: 'Spelling' },
+  { id: 'meaning', label: 'A meaning or translation is wrong', tag: 'Meaning' },
+  { id: 'missing', label: 'A word is missing', tag: 'Missing word' }
+];
+const FB_WHO = ['', 'Native Kirundi speaker', 'Grew up hearing Kirundi', 'Learning Kirundi', 'Other'];
+const FB_MAX = 1500;
+
+// Pure function: turn the form into an issue title and a Markdown body.
+function feedbackText(f, word) {
+  const kind = FB_KINDS.find(k => k.id === f.kind);
+  const w = f.word.trim();
+  const title = `[${kind.tag}] ${w || f.message.trim().split('\n')[0].slice(0, 60) || 'Feedback'}`;
+  const lines = [`**Type:** ${kind.label}`];
+  if (f.kind !== 'general' && w) lines.push(`**Word:** ${word ? word.rn : w}`, ...(word ? [`**Meaning in the app:** ${word.en}`] : []));
+  if (f.kind === 'pron' && f.fix.trim()) lines.push(`**How it should sound:** ${f.fix.trim()}`);
+  if (f.kind === 'spell' && f.fix.trim()) lines.push(`**Correct spelling:** ${f.fix.trim()}`);
+  if ((f.kind === 'meaning' || f.kind === 'missing') && f.fix.trim()) lines.push(`**Correct meaning:** ${f.fix.trim()}`);
+  if (f.message.trim()) lines.push('', f.message.trim());
+  const by = [f.name.trim(), f.who].filter(Boolean).join(', ');
+  if (by) lines.push('', `_From: ${by}_`);
+  lines.push('', '_Sent from the feedback form in the Kirundi learning app._');
+  return { title, body: lines.join('\n') };
+}
+
+function Field({ id, label, hint, children }) {
+  return (
+    <div className="grid gap-1.5">
+      <label htmlFor={id} className="font-semibold">{label}</label>
+      {hint && <p id={`${id}-hint`} className="text-[14px] text-muted -mt-1">{hint}</p>}
+      {children}
+    </div>
+  );
+}
+
+function FeedbackTab({ toast }) {
+  const empty = { kind: 'general', word: '', fix: '', message: '', name: '', who: '' };
+  const [f, setF] = useState(empty);
+  const set = k => e => setF(p => ({ ...p, [k]: e.target.value }));
+  const word = f.kind !== 'missing' ? VOCAB.find(v => clean(v.rn) === clean(f.word)) : null;
+  const needsWord = f.kind !== 'general';
+  const ready = needsWord ? f.word.trim() && (f.fix.trim() || f.message.trim()) : f.message.trim();
+  const { title, body } = feedbackText(f, word);
+  const ghUrl = `https://github.com/${FEEDBACK.repo}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+  const mailUrl = FEEDBACK.email && `mailto:${FEEDBACK.email}?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+  const copy = async () => { try { await navigator.clipboard.writeText(`${title}\n\n${body}`); toast('Feedback copied to clipboard'); } catch (e) { toast('Copy was blocked. Select the preview text and copy it by hand.'); } };
+  const fixLabel = { pron: ['How should it sound?', 'Write it the way it sounds, split it into syllables, or compare it to sounds in English or another language you know.'],
+    spell: ['What is the correct spelling?', ''], meaning: ['What does it really mean?', ''], missing: ['What does it mean?', ''] }[f.kind];
+  const input = 'w-full min-h-[48px] rounded-2xl border-2 border-line bg-card px-4 text-[16px]';
+  return (
+    <div className="mx-auto max-w-3xl px-4 sm:px-6 py-6 sm:py-8">
+      <h1 className="text-3xl font-bold">Feedback and suggestions</h1>
+      <p className="mt-2 text-muted">Tell me what works, what doesn't, and anything that sounds or looks wrong. Corrections from Kirundi speakers are especially welcome: if a word is pronounced or spelt wrong, say which word and what the right version is.</p>
+
+      <form className="mt-6 grid gap-5 rounded-3xl border border-line bg-card p-5 sm:p-6" onSubmit={e => e.preventDefault()}>
+        <fieldset className="grid gap-2">
+          <legend className="font-semibold mb-1">What is it about?</legend>
+          {FB_KINDS.map(k => (
+            <label key={k.id} className={`flex items-center gap-3 min-h-[48px] rounded-2xl border-2 px-4 cursor-pointer ${f.kind === k.id ? 'border-[var(--green)] bg-greensoft' : 'border-line hover:bg-soft'}`}>
+              <input type="radio" name="fb-kind" value={k.id} checked={f.kind === k.id} onChange={set('kind')} className="h-5 w-5 accent-[var(--green)]" />{k.label}
+            </label>
+          ))}
+        </fieldset>
+
+        {needsWord && (
+          <Field id="fb-word" label={f.kind === 'missing' ? 'Which word should be added?' : 'Which word?'} hint={f.kind === 'missing' ? 'Type it in Kirundi.' : 'Start typing to pick a word from the app, or type any word.'}>
+            <input id="fb-word" list={f.kind === 'missing' ? undefined : 'fb-words'} value={f.word} onChange={set('word')} autoComplete="off" maxLength={80} className={input} aria-describedby="fb-word-hint" />
+            <datalist id="fb-words">{VOCAB.map(v => <option key={v.id} value={v.rn}>{v.en}</option>)}</datalist>
+            {word && (
+              <div className="flex items-center gap-3 rounded-2xl bg-soft px-4 py-2">
+                <SpeakBtn text={word.rn} audio={word.audio} toast={toast} label="Hear how the app says it" />
+                <p className="text-[15px]"><span className="font-semibold">{word.rn}</span> · {word.syl} · the app says it means "{word.en}"</p>
+              </div>
+            )}
+          </Field>
+        )}
+
+        {fixLabel && (
+          <Field id="fb-fix" label={fixLabel[0]} hint={fixLabel[1]}>
+            <input id="fb-fix" value={f.fix} onChange={set('fix')} maxLength={200} className={input} aria-describedby={fixLabel[1] ? 'fb-fix-hint' : undefined} />
+          </Field>
+        )}
+
+        <Field id="fb-message" label={needsWord ? 'Anything else? (optional)' : 'Your feedback'}>
+          <textarea id="fb-message" value={f.message} onChange={set('message')} maxLength={FB_MAX} className="w-full h-32 rounded-2xl border-2 border-line bg-card p-4 text-[16px]" />
+          <p className="text-[13px] text-muted text-right">{f.message.length} / {FB_MAX}</p>
+        </Field>
+
+        <div className="grid sm:grid-cols-2 gap-4">
+          <Field id="fb-name" label="Your name (optional)"><input id="fb-name" value={f.name} onChange={set('name')} maxLength={60} autoComplete="name" className={input} /></Field>
+          <Field id="fb-who" label="You are… (optional)">
+            <select id="fb-who" value={f.who} onChange={set('who')} className={input}>{FB_WHO.map(w => <option key={w} value={w}>{w || 'Choose one'}</option>)}</select>
+          </Field>
+        </div>
+
+        <div className="grid gap-2">
+          <h2 className="font-semibold">Preview</h2>
+          <pre className="whitespace-pre-wrap rounded-2xl bg-soft p-4 text-[14px] font-sans">{title}{'\n\n'}{body}</pre>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <a href={ready ? ghUrl : undefined} target="_blank" rel="noopener noreferrer" aria-disabled={!ready}
+            onClick={e => { if (!ready) e.preventDefault(); }}
+            className={`min-h-[44px] rounded-2xl px-5 font-semibold inline-flex items-center justify-center gap-2 bg-fill text-white ${ready ? 'hover:brightness-110' : 'opacity-40 cursor-not-allowed'}`}>
+            <ExternalLink size={18} />Send on GitHub
+          </a>
+          {mailUrl && <a href={ready ? mailUrl : undefined} aria-disabled={!ready} onClick={e => { if (!ready) e.preventDefault(); }} className={`min-h-[44px] rounded-2xl px-5 font-semibold inline-flex items-center justify-center gap-2 border-2 border-line bg-card ${ready ? 'hover:bg-soft' : 'opacity-40 cursor-not-allowed'}`}><Mail size={18} />Email it</a>}
+          <Btn kind="outline" onClick={copy} disabled={!ready}><Copy size={18} />Copy text</Btn>
+          <Btn kind="ghost" onClick={() => setF(empty)}>Clear</Btn>
+        </div>
+        <p className="text-[14px] text-muted">{ready ? 'Send on GitHub opens a new page with your feedback already filled in. You need a free GitHub account to post it, and it will be public. No account? Copy the text and send it to me another way.' : needsWord ? 'Fill in the word and the correction to send.' : 'Write your feedback to send.'}</p>
+      </form>
+
+      <section className="mt-6 rounded-3xl bg-soft p-5 flex gap-3">
+        <Mic size={22} className="text-leaf shrink-0 mt-0.5" />
+        <p className="text-[15px]"><span className="font-semibold">Voice recordings are coming.</span> A later version will let you record a word so you can show how it should sound, or suggest a new one. Until then, describing it in writing is a big help.</p>
+      </section>
+    </div>
+  );
+}
+
+/* =====================================================================
    EXPORT / IMPORT
    ===================================================================== */
 function DataPanel({ progress, setProgress, close, toast }) {
@@ -1224,7 +1359,8 @@ const TABS = [
   { id: 'path', label: 'Guided path', short: 'Path', icon: BookOpen },
   { id: 'builder', label: 'Morpheme builder', short: 'Builder', icon: Puzzle },
   { id: 'cards', label: 'Flashcards', short: 'Cards', icon: Layers },
-  { id: 'dialogue', label: 'Dialogues', short: 'Dialogues', icon: MessageCircle }
+  { id: 'dialogue', label: 'Dialogues', short: 'Dialogues', icon: MessageCircle },
+  { id: 'feedback', label: 'Feedback', short: 'Feedback', icon: MessageSquareText }
 ];
 
 function App({ boot }) {
@@ -1284,7 +1420,8 @@ function App({ boot }) {
           : tab === 'path' ? <PathTab progress={progress} openLesson={setLesson} breakdown={breakdown} />
             : tab === 'builder' ? <BuilderTab toast={toast} progress={progress} setProgress={setProgress} />
               : tab === 'cards' ? <FlashTab progress={progress} setProgress={setProgress} toast={toast} breakdown={breakdown} goPath={() => go('path')} />
-                : <DialogueTab progress={progress} setProgress={setProgress} toast={toast} breakdown={breakdown} />}
+                : tab === 'dialogue' ? <DialogueTab progress={progress} setProgress={setProgress} toast={toast} breakdown={breakdown} />
+                  : <FeedbackTab toast={toast} />}
       </main>
 
       {!lesson && <footer className="border-t border-line"><div className="mx-auto max-w-5xl px-4 sm:px-6 py-5 text-[13px] text-muted grid gap-1"><p>Standard Burundian Kirundi; Kinyarwanda differences are noted where they come up. Tone is not marked yet: tone fields in the data stay empty until checked by a native speaker, and audio uses your browser's voice until native recordings are added.</p><p>{storage.ok ? 'Progress is saved in this browser.' : 'Storage is blocked here: use Save / load to keep your progress.'}</p></div></footer>}

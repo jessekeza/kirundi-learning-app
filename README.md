@@ -10,8 +10,13 @@ An interactive course for learning Kirundi, the language of Burundi.
 - A morpheme builder for putting verbs together from prefixes, roots and suffixes, with each part colour-coded
 - Spaced-repetition flashcards that schedule reviews for you
 - Greeting and market dialogues
+- A feedback page for general suggestions and for reporting words that are pronounced, spelt or translated wrong
 
 Your progress is saved in your browser's local storage, so it stays on the device you use.
+
+## Feedback
+
+The site has no server, so the feedback page doesn't store anything itself. It turns what someone writes into a pre-filled GitHub issue on this repository (posting it needs a free GitHub account), and it can copy the text so it can be sent another way. To also show an "Email it" button, set `email` in the `FEEDBACK` object near the feedback tab in `index.html`.
 
 ## How it's built
 
